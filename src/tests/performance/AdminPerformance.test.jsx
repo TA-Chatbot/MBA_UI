@@ -269,6 +269,68 @@ describe('AdminPerformance page', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Top 10 user' })).toBeInTheDocument();
   });
 
+  it('shows returning users since the first log, with weekly cohorts', async () => {
+    await renderWithReport();
+    openTab('Người dùng');
+    const section = screen.getByRole('region', { name: 'Quay lại từ log đầu tiên' });
+    const lifetime = fixture.users.lifetime;
+    expect(within(section).getByText(fmtInt(lifetime.users))).toBeInTheDocument();
+    expect(within(section).getByText(fmtInt(lifetime.returned))).toBeInTheDocument();
+    expect(within(section).getByText('42% số user')).toBeInTheDocument();
+    expect(within(section).getByText('31/08 – 06/09')).toBeInTheDocument();
+    // a cell in the running week (28/09) is starred; earlier weeks are not
+    expect(within(section).getAllByText('25%*')).toHaveLength(2);
+    expect(within(section).getByText('29%')).toBeInTheDocument();
+  });
+
+  it('explains when the lifetime returning data is unavailable', async () => {
+    const report = clone(fixture);
+    report.users.lifetime = { available: false };
+    await renderWithReport(report);
+    openTab('Người dùng');
+    const section = screen.getByRole('region', { name: 'Quay lại từ log đầu tiên' });
+    expect(within(section).getByText(/Chưa có dữ liệu lịch sử người dùng/)).toBeInTheDocument();
+  });
+
+  it('lists the top input-token requests with their question and prompt make-up', async () => {
+    await renderWithReport();
+    openTab('Chi phí');
+    const section = screen.getByRole('region', { name: 'Request tốn nhiều input token' });
+    const rows = within(section).getAllByRole('row');
+    expect(rows).toHaveLength(1 + fixture.cost.top_input.rows.length);
+    expect(within(rows[1]).getByText(fmtInt(22647))).toBeInTheDocument();
+    expect(within(rows[1]).getByText(/^CHƯƠNG 1\. TỔ CHỨC.*…$/)).toBeInTheDocument();
+    expect(within(rows[1]).getByText('không có lịch sử · 10 đoạn · câu hỏi ×3')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('3 lượt lịch sử · 10 đoạn')).toBeInTheDocument();
+    expect(within(rows[1]).getByRole('link', { name: /Trace/ }))
+      .toHaveAttribute('href', `${fixture.meta.trace_url_base}fx-top-1`);
+    expect(within(section).getByText('41,6%')).toBeInTheDocument();
+    expect(within(section).getByText('5%')).toBeInTheDocument();   // input_share 5.02, one decimal at most
+  });
+
+  it('hides user ids in the top input-token table too', async () => {
+    localStorage.setItem(HIDE_IDS_KEY, '1');
+    await renderWithReport();
+    openTab('Chi phí');
+    const section = screen.getByRole('region', { name: 'Request tốn nhiều input token' });
+    expect(within(section).getByText('u_3b1f0e27')).toBeInTheDocument();
+    expect(within(section).queryByText('b23dcqt031')).not.toBeInTheDocument();
+  });
+
+  it('still lists the token counts when the prompts could not be fetched', async () => {
+    const report = clone(fixture);
+    const top = report.cost.top_input;
+    top.available = false;
+    top.composition = null;
+    top.rows = top.rows.map((r) => ({ ...r, question: null, prompt: null }));
+    await renderWithReport(report);
+    openTab('Chi phí');
+    const section = screen.getByRole('region', { name: 'Request tốn nhiều input token' });
+    expect(within(section).getByText(/Không lấy được nội dung prompt/)).toBeInTheDocument();
+    expect(within(section).queryByText(/Thành phần prompt của/)).not.toBeInTheDocument();
+    expect(within(within(section).getAllByRole('row')[1]).getByText(fmtInt(22647))).toBeInTheDocument();
+  });
+
   it('opens the hourly drill-down when a day is clicked', async () => {
     await renderWithReport();
     const days = fixture.usage.days;

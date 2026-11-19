@@ -21,6 +21,8 @@ import ModelSection from '../components/performance/ModelSection';
 import LatencySection from '../components/performance/LatencySection';
 import CostSection, { UnpricedWarning } from '../components/performance/CostSection';
 import UsersSection from '../components/performance/UsersSection';
+import LifetimeSection from '../components/performance/LifetimeSection';
+import InputTokenSection from '../components/performance/InputTokenSection';
 import ReliabilitySection from '../components/performance/ReliabilitySection';
 import DataQualitySection from '../components/performance/DataQualitySection';
 import SettingsDrawer from '../components/performance/SettingsDrawer';
@@ -40,8 +42,8 @@ export const TABS = [
     id: 'hieu-nang', label: 'Hiệu năng', icon: FaTachometerAlt,
     sections: ['Model và hiệu năng', 'Phân phối độ trễ', 'Độ tin cậy và lỗi'],
   },
-  { id: 'chi-phi', label: 'Chi phí', icon: FaCoins, sections: ['Token và chi phí'] },
-  { id: 'nguoi-dung', label: 'Người dùng', icon: FaUsers, sections: ['Hành vi người dùng'] },
+  { id: 'chi-phi', label: 'Chi phí', icon: FaCoins, sections: ['Token và chi phí', 'Request tốn nhiều input token'] },
+  { id: 'nguoi-dung', label: 'Người dùng', icon: FaUsers, sections: ['Hành vi người dùng', 'Quay lại từ log đầu tiên'] },
   { id: 'du-lieu', label: 'Dữ liệu', icon: FaDatabase, sections: ['Chất lượng dữ liệu'] },
 ];
 const TAB_IDS = new Set(TABS.map((t) => t.id));
@@ -257,9 +259,19 @@ function TabPanel({ tab, report, hideIds, onOpenSettings }) {
         </div>
       );
     case 'chi-phi':
-      return <CostSection cost={report.cost} onOpenSettings={onOpenSettings} />;
+      return (
+        <div className="space-y-6">
+          <CostSection cost={report.cost} onOpenSettings={onOpenSettings} />
+          <InputTokenSection cost={report.cost} traceUrlBase={meta?.trace_url_base} hideIds={hideIds} />
+        </div>
+      );
     case 'nguoi-dung':
-      return <UsersSection users={report.users} hideIds={hideIds} />;
+      return (
+        <div className="space-y-6">
+          <UsersSection users={report.users} hideIds={hideIds} />
+          <LifetimeSection lifetime={report.users?.lifetime} />
+        </div>
+      );
     case 'du-lieu':
       return <DataQualitySection dataQuality={report.data_quality} meta={meta} />;
     default:
