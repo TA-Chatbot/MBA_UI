@@ -2706,6 +2706,99 @@
       },
       "semester_end": "2026-12-31",
       "days_to_semester_end": 92
+    },
+    "top_input": {
+      "available": true,
+      "limit": 20,
+      "input_share": 5.02,
+      "composition": {
+        "requests": 3,
+        "chars": 73441,
+        "history_share": 22.1,
+        "context_share": 41.6,
+        "question_share": 30.2,
+        "other_share": 6.1
+      },
+      "rows": [
+        {
+          "time": "2026-09-22T21:14:03+07:00",
+          "name": "handle-chat-stream",
+          "model": "gpt-6-luna",
+          "user": "b23dcqt031",
+          "user_masked": "u_3b1f0e27",
+          "course": "MAR1419",
+          "course_name": "Hành vi tổ chức",
+          "trace_id": "fx-top-1",
+          "input_tokens": 22647,
+          "output_tokens": 1454,
+          "total_tokens": 24101,
+          "cost": null,
+          "question": "CHƯƠNG 1. TỔ CHỨC VÀ VĂN HÓA TỔ CHỨC 1. Nêu khái niệm văn hóa tổ chức và phân tích các cấp độ của văn hóa tổ chức theo mô hình của Edgar Schein. 2. Trình bày vai trò của văn hóa tổ chức đối với hiệu quả hoạt động của doanh nghiệp, lấy ví dụ minh họa tại một doanh nghiệp Việt Nam. 3. Phân tích",
+          "question_truncated": true,
+          "prompt": {
+            "chars": 37996,
+            "history_chars": 0,
+            "history_turns": 0,
+            "context_chars": 10267,
+            "chunks": 10,
+            "question_chars": 26514,
+            "question_repeats": 3,
+            "other_chars": 1215
+          }
+        },
+        {
+          "time": "2026-09-19T15:02:44+07:00",
+          "name": "handle-chat-stream",
+          "model": "gpt-6-luna",
+          "user": "b23dcmr059",
+          "user_masked": "u_6d639b84",
+          "course": "BSA12117",
+          "course_name": "Quản trị chuỗi cung ứng",
+          "trace_id": "fx-top-2",
+          "input_tokens": 18003,
+          "output_tokens": 1813,
+          "total_tokens": 19816,
+          "cost": null,
+          "question": "trả lời câu hỏi chi tiết",
+          "question_truncated": false,
+          "prompt": {
+            "chars": 17832,
+            "history_chars": 8478,
+            "history_turns": 3,
+            "context_chars": 7508,
+            "chunks": 10,
+            "question_chars": 24,
+            "question_repeats": 1,
+            "other_chars": 1822
+          }
+        },
+        {
+          "time": "2026-09-18T09:40:12+07:00",
+          "name": "handle-chat-stream",
+          "model": "gpt-6-luna",
+          "user": "kqt101136",
+          "user_masked": "u_91c2aa04",
+          "course": "BSA12117",
+          "course_name": "Quản trị chuỗi cung ứng",
+          "trace_id": "fx-top-3",
+          "input_tokens": 16771,
+          "output_tokens": 1201,
+          "total_tokens": 17972,
+          "cost": null,
+          "question": "ví dụ thực tế ở Việt Nam?",
+          "question_truncated": false,
+          "prompt": {
+            "chars": 17613,
+            "history_chars": 5606,
+            "history_turns": 4,
+            "context_chars": 10004,
+            "chunks": 10,
+            "question_chars": 25,
+            "question_repeats": 1,
+            "other_chars": 1978
+          }
+        }
+      ]
     }
   },
   "users": {
@@ -2965,7 +3058,103 @@
         "cohort": "B24·MR",
         "top_course": "BSA12117"
       }
-    ]
+    ],
+    "lifetime": {
+      "available": true,
+      "since": "2026-09-03",
+      "until": "2026-09-30",
+      "users": 412,
+      "returned": 173,
+      "one_day": 239,
+      "rate": 41.99,
+      "active_days": {
+        "mean": 1.9,
+        "median": 1.0,
+        "max": 11
+      },
+      "days_to_return": {
+        "mean": 4.6,
+        "median": 3.0
+      },
+      "distribution": [
+        {
+          "bucket": "1",
+          "users": 239
+        },
+        {
+          "bucket": "2",
+          "users": 88
+        },
+        {
+          "bucket": "3–5",
+          "users": 64
+        },
+        {
+          "bucket": "6–10",
+          "users": 19
+        },
+        {
+          "bucket": "11–20",
+          "users": 2
+        },
+        {
+          "bucket": ">20",
+          "users": 0
+        }
+      ],
+      "current_week": "2026-09-28",
+      "cohorts": [
+        {
+          "week": "2026-08-31",
+          "users": 24,
+          "returned": 16,
+          "rate": 66.67,
+          "weeks": [
+            29.17,
+            50.0,
+            8.33,
+            25.0
+          ]
+        },
+        {
+          "week": "2026-09-07",
+          "users": 96,
+          "returned": 47,
+          "rate": 48.96,
+          "weeks": [
+            13.54,
+            16.67,
+            9.38
+          ]
+        },
+        {
+          "week": "2026-09-14",
+          "users": 131,
+          "returned": 61,
+          "rate": 46.56,
+          "weeks": [
+            21.37,
+            38.93
+          ]
+        },
+        {
+          "week": "2026-09-21",
+          "users": 118,
+          "returned": 44,
+          "rate": 37.29,
+          "weeks": [
+            24.58
+          ]
+        },
+        {
+          "week": "2026-09-28",
+          "users": 43,
+          "returned": 5,
+          "rate": 11.63,
+          "weeks": []
+        }
+      ]
+    }
   },
   "reliability": {
     "errors": 2,
