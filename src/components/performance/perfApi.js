@@ -84,3 +84,6 @@ export function reportUrl({ from, to, refresh = false }) {
 export const fetchReport = (range) => request(reportUrl(range));
 export const fetchSettings = () => request(API_ENDPOINTS.ADMIN_PERFORMANCE_SETTINGS);
 export const saveSettings = (body) => request(API_ENDPOINTS.ADMIN_PERFORMANCE_SETTINGS, { method: 'PUT', body });
+export const fetchTraceDetail = (traceId) => request(
+  `${API_ENDPOINTS.ADMIN_PERFORMANCE_TRACE}/${encodeURIComponent(traceId)}`,
+);

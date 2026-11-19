@@ -42,8 +42,9 @@ const isReportCall = (call) => String(call[0]).includes('/admin/performance/repo
 const reportCalls = () => global.fetch.mock.calls.filter(isReportCall);
 
 /** Routes fetch by URL: report requests take the queued responses in order. */
-function mockApi({ reports = [], settings, onPut } = {}) {
+function mockApi({ reports = [], settings, onPut, traces = [] } = {}) {
   const queue = [...reports];
+  const traceQueue = [...traces];
   let last = null;
   global.fetch = vi.fn(async (url, init = {}) => {
     const u = String(url);
@@ -51,6 +52,9 @@ function mockApi({ reports = [], settings, onPut } = {}) {
       const next = queue.length ? queue.shift() : last;
       last = next;
       return typeof next === 'function' ? next(u) : next;
+    }
+    if (u.includes('/admin/performance/trace/')) {
+      return traceQueue.length > 1 ? traceQueue.shift() : traceQueue[0];
     }
     if (u.includes('/admin/performance/settings')) {
       if ((init.method || 'GET') === 'PUT') return onPut ? onPut(JSON.parse(init.body)) : jsonResponse(200, {});
@@ -329,6 +333,78 @@ describe('AdminPerformance page', () => {
     expect(within(section).getByText(/Không lấy được nội dung prompt/)).toBeInTheDocument();
     expect(within(section).queryByText(/Thành phần prompt của/)).not.toBeInTheDocument();
     expect(within(within(section).getAllByRole('row')[1]).getByText(fmtInt(22647))).toBeInTheDocument();
+  });
+
+  it('opens a popup with the full question and the whole LLM input when a question is clicked', async () => {
+    const detail = {
+      trace_id: 'fx-top-1',
+      time: '2026-09-22T21:14:03+07:00',
+      source: 'MAR1419',
+      question: 'CHƯƠNG 1. TỔ CHỨC VÀ VĂN HÓA TỔ CHỨC … đến hết đề bài, phần cuối chỉ có trong popup',
+      answer: `Văn hóa tổ chức là hệ thống giá trị chung. ${'Giải thích thêm. '.repeat(80)}`.trim(),
+      system_prompt: 'Bạn là trợ giảng môn Hành vi tổ chức.',
+      prompt_parts: {
+        chars: 120, history_chars: 0, history_turns: 0, context_chars: 60, chunks: 1,
+        question_chars: 40, question_repeats: 3, other_chars: 20,
+      },
+      prompt_segments: [
+        { kind: 'other', text: '(Raw user: …)\n\nDựa trên ngữ cảnh tài liệu môn học bên dưới.\n\n' },
+        { kind: 'context', text: '[Đoạn 1] (Bai giang HVTC.pdf | score=0.671):\nnội dung đoạn 1\n' },
+        { kind: 'other', text: '\n---\nCâu hỏi của người học: …\n\nNội dung:\n- Ưu tiên ngữ cảnh.' },
+      ],
+      excerpts: [{ n: 1, file: 'Bai giang HVTC.pdf', score: 0.671, chars: 60 }],
+    };
+    mockApi({ reports: [jsonResponse(200, fixture)], traces: [jsonResponse(200, detail)] });
+    render(<AdminPerformance />);
+    await screen.findByRole('heading', { level: 2, name: 'Chỉ số chính' });
+    openTab('Chi phí');
+    const section = screen.getByRole('region', { name: 'Request tốn nhiều input token' });
+    const trigger = within(section).getByRole('button', { name: /^CHƯƠNG 1\. TỔ CHỨC/ });
+    fireEvent.click(trigger);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Chi tiết câu hỏi' });
+    await within(dialog).findByText(detail.question);
+    const traceCall = global.fetch.mock.calls.find((c) => String(c[0]).includes('/admin/performance/trace/'));
+    expect(String(traceCall[0])).toMatch(/\/admin\/performance\/trace\/fx-top-1$/);
+    expect(traceCall[1].headers.Authorization).toBe('Bearer test-token');
+    expect(within(dialog).getByText(detail.system_prompt)).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Tài liệu truy xuất', level: 4 })).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('heading', { name: 'Câu hỏi và hướng dẫn trả lời', level: 4 })).toHaveLength(2);
+    expect(within(dialog).getByText(/nội dung đoạn 1/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('cell', { name: 'Bai giang HVTC.pdf' })).toBeInTheDocument();
+    expect(within(dialog).getByText(/câu hỏi lặp 3 lần/)).toBeInTheDocument();
+    expect(within(dialog).getByText(detail.answer)).toBeInTheDocument();
+    // a long text starts folded and opens in place
+    const unfold = within(dialog).getByRole('button', { name: `Xem toàn bộ (${fmtInt(detail.answer.length)} ký tự)` });
+    expect(unfold).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(unfold);
+    expect(within(dialog).getByRole('button', { name: 'Thu gọn' })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(dialog).getByText('b23dcqt031')).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('shows a retry in the question popup when the detail fails to load', async () => {
+    mockApi({
+      reports: [jsonResponse(200, fixture)],
+      traces: [
+        jsonResponse(502, { detail: 'Langfuse không phản hồi' }),
+        jsonResponse(200, { trace_id: 'fx-top-2', question: 'trả lời câu hỏi chi tiết (đầy đủ)', answer: 'ok', prompt_segments: [] }),
+      ],
+    });
+    render(<AdminPerformance />);
+    await screen.findByRole('heading', { level: 2, name: 'Chỉ số chính' });
+    openTab('Chi phí');
+    fireEvent.click(screen.getByRole('button', { name: 'trả lời câu hỏi chi tiết' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Chi tiết câu hỏi' });
+    expect(await within(dialog).findByText(/Langfuse không phản hồi/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Thử lại' }));
+    expect(await within(dialog).findByText('trả lời câu hỏi chi tiết (đầy đủ)')).toBeInTheDocument();
+    expect(within(dialog).getByText(/Langfuse không có tin nhắn gửi model/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Đóng chi tiết câu hỏi' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('opens the hourly drill-down when a day is clicked', async () => {
