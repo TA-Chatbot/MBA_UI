@@ -156,6 +156,7 @@ export const API_ENDPOINTS = {
   // Admin - API performance dashboard (Langfuse report)
   ADMIN_PERFORMANCE_REPORT: `${AUTH_MINI_BASE}/admin/performance/report`,
   ADMIN_PERFORMANCE_SETTINGS: `${AUTH_MINI_BASE}/admin/performance/settings`,
+  ADMIN_PERFORMANCE_TRACE: `${AUTH_MINI_BASE}/admin/performance/trace`,
 
   // Teacher
   TEACHER_MY_TOPICS: `${AUTH_MINI_BASE}/teacher/my-topics`,

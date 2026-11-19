@@ -1,32 +1,19 @@
 // The requests with the most input tokens in the period, and what their prompt was
 // made of: conversation history, retrieved document excerpts, the student's question
 // and the answer rules (character counts of the message sent to the model).
-import React from 'react';
+// Clicking a question opens its full text and the whole LLM input.
+import React, { useCallback, useState } from 'react';
 import { FaSortAmountDown } from 'react-icons/fa';
 import {
-  fmtInt, fmtPercent, fmtCompact, fmtDateTime, isNum, DASH,
+  fmtInt, fmtPercent, fmtCompact, fmtDateTime, DASH,
 } from './format';
 import {
-  Section, Block, EmptyNote, Stat, TraceLink, UserId, SERIES, list,
+  Section, Block, EmptyNote, Stat, TraceLink, UserId, list,
 } from './common';
+import { PROMPT_PARTS, StackBar } from './PromptParts';
+import QuestionDialog from './QuestionDialog';
 
-export const PROMPT_PARTS = [
-  { key: 'history', label: 'Lịch sử hội thoại', color: SERIES[1] },
-  { key: 'context', label: 'Tài liệu truy xuất', color: SERIES[0] },
-  { key: 'question', label: 'Câu hỏi', color: SERIES[2] },
-  { key: 'other', label: 'Hướng dẫn trả lời', color: SERIES[3] },
-];
-
-function StackBar({ values, label, className = 'h-2.5 w-full' }) {
-  const total = values.reduce((s, v) => s + (isNum(v) && v > 0 ? v : 0), 0);
-  return (
-    <div className={`flex overflow-hidden rounded-full bg-gray-100 ${className}`} role="img" aria-label={label}>
-      {total > 0 && PROMPT_PARTS.map((p, i) => (isNum(values[i]) && values[i] > 0 ? (
-        <span key={p.key} className="h-full" style={{ width: `${(values[i] * 100) / total}%`, background: p.color }} />
-      ) : null))}
-    </div>
-  );
-}
+const CLAMP_3 = { display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' };
 
 function Composition({ composition }) {
   const shares = PROMPT_PARTS.map((p) => composition[`${p.key}_share`]);
@@ -63,17 +50,28 @@ function PromptCell({ prompt }) {
   );
 }
 
-function QuestionCell({ row }) {
-  if (!row.question) return <span className="text-gray-500">{DASH}</span>;
-  const text = row.question.replace(/\s+/g, ' ').trim() + (row.question_truncated ? '…' : '');
+function QuestionCell({ row, onOpen }) {
+  const text = row.question ? row.question.replace(/\s+/g, ' ').trim() + (row.question_truncated ? '…' : '') : null;
+  if (!row.trace_id) {
+    return text
+      ? <p className="min-w-[16rem] max-w-[26rem] whitespace-normal break-words text-gray-800" style={CLAMP_3}>{text}</p>
+      : <span className="text-gray-500">{DASH}</span>;
+  }
   return (
-    <p
-      className="min-w-[16rem] max-w-[26rem] whitespace-normal break-words text-gray-800"
-      style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
-      title={text}
+    <button
+      type="button"
+      onClick={(e) => onOpen({ row, opener: e.currentTarget })}
+      aria-haspopup="dialog"
+      title="Xem chi tiết câu hỏi và toàn bộ input gửi LLM"
+      className="perf-keep-print group block min-w-[16rem] max-w-[26rem] rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
     >
-      {text}
-    </p>
+      <span
+        className={`block whitespace-normal break-words group-hover:text-red-700 group-hover:underline ${text ? 'text-gray-800' : 'font-medium text-red-600'}`}
+        style={CLAMP_3}
+      >
+        {text || 'Xem chi tiết'}
+      </span>
+    </button>
   );
 }
 
@@ -81,6 +79,8 @@ export default function InputTokenSection({ cost, traceUrlBase, hideIds }) {
   const top = cost?.top_input;
   const rows = list(top?.rows);
   const n = top?.limit || rows.length;
+  const [selected, setSelected] = useState(null);
+  const closeDialog = useCallback(() => setSelected(null), []);
 
   return (
     <Section
@@ -110,7 +110,7 @@ export default function InputTokenSection({ cost, traceUrlBase, hideIds }) {
         </Block>
       )}
 
-      <Block title="Chi tiết" note="Câu hỏi = nội dung sinh viên gửi (tối đa 300 ký tự). Mở trace trên Langfuse để xem toàn bộ prompt.">
+      <Block title="Chi tiết" note="Bấm vào câu hỏi để xem đầy đủ câu hỏi, toàn bộ input gửi LLM và câu trả lời.">
         {rows.length === 0 ? <EmptyNote /> : (
           <div className="perf-table-wrap">
             <table className="perf-table">
@@ -136,7 +136,7 @@ export default function InputTokenSection({ cost, traceUrlBase, hideIds }) {
                     <td className="text-xs text-gray-700 whitespace-nowrap">{r.course || DASH}</td>
                     <td className="num font-semibold">{fmtInt(r.input_tokens)}</td>
                     <td className="num">{fmtInt(r.output_tokens)}</td>
-                    <td><QuestionCell row={r} /></td>
+                    <td><QuestionCell row={r} onOpen={setSelected} /></td>
                     <td><PromptCell prompt={r.prompt} /></td>
                     <td><TraceLink base={traceUrlBase} traceId={r.trace_id} /></td>
                   </tr>
@@ -146,6 +146,16 @@ export default function InputTokenSection({ cost, traceUrlBase, hideIds }) {
           </div>
         )}
       </Block>
+
+      {selected && (
+        <QuestionDialog
+          row={selected.row}
+          returnFocusTo={selected.opener}
+          traceUrlBase={traceUrlBase}
+          hideIds={hideIds}
+          onClose={closeDialog}
+        />
+      )}
     </Section>
   );
 }

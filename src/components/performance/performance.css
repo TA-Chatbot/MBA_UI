@@ -198,6 +198,7 @@ select.perf-input {
   .perf-controls,
   .perf-tabbar,
   .perf-drawer,
+  .perf-dialog,
   .perf-no-print,
   .perf-page button:not(.perf-keep-print),
   .Toastify {
