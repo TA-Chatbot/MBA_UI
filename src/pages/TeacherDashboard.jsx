@@ -130,7 +130,7 @@ const TeacherDashboard = () => {
       <div className="container mx-auto px-4 py-8">
         {/* Header */}
         <div className="bg-white rounded-lg shadow-lg p-6 mb-8">
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
             <div>
               <h1 className="text-3xl font-bold text-gray-800 mb-2 flex items-center">
                 <FaChalkboardTeacher className="w-8 h-8 mr-3 inline-block align-middle" style={{ color: colors.primary }} />
@@ -141,6 +141,10 @@ const TeacherDashboard = () => {
                 {teacherInfo?.role === 'admin' ? ' (Admin có full access)' : ' Quản lý môn học được giao cho bạn'}
               </p>
             </div>
+            <button type="button" onClick={() => navigate(teacherInfo?.role === 'admin' ? '/admin/exams' : '/teacher/exams')}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-700 focus-visible:outline-offset-2">
+              <FaClipboardList aria-hidden="true" /> Bài kiểm tra
+            </button>
             {/* <div className="text-right">
               <div className="text-sm text-gray-500">Access Level</div>
               <span className={`px-3 py-1 rounded-full text-sm font-medium ${teacherInfo?.access_level === 'full_access'

@@ -13,11 +13,12 @@ import RoleRoute from "./components/RoleRoute";
 const ChatBot = lazy(() => import("./components/ChatBot"));
 const SignupPage = lazy(() => import("./pages/SignupPage"));
 const Profile = lazy(() => import("./pages/Profile"));
-const QuizHistory = lazy(() => import("./pages/QuizHistory"));
+const Practice = lazy(() => import("./pages/Practice"));
 const Test = lazy(() => import("./pages/Test"));
 const EditPage = lazy(() => import("./pages/EditPage"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const AdminStudentAnalytics = lazy(() => import("./pages/AdminStudentAnalytics"));
+const AdminPracticeExams = lazy(() => import("./pages/AdminPracticeExams"));
 const AdminTermManager = lazy(() => import("./pages/AdminTermManager"));
 const SourceManager = lazy(() => import("./pages/SourceManager"));
 const QuestionManager = lazy(() => import("./pages/QuestionManager"));
@@ -50,6 +51,9 @@ const LessonDesignerPage = lazy(() => import("./pages/LessonDesignerPage"));
 const LessonPackagesPage = lazy(() => import("./pages/LessonPackagesPage"));
 const TeacherActivitiesPage = lazy(() => import("./pages/TeacherActivitiesPage"));
 const LearningActivitiesPage = lazy(() => import("./pages/LearningActivitiesPage"));
+const ManageExams = lazy(() => import("./pages/ManageExams"));
+const ExamInbox = lazy(() => import("./pages/StudentExams").then((module) => ({ default: module.ExamInbox })));
+const StudentExam = lazy(() => import("./pages/StudentExams").then((module) => ({ default: module.StudentExam })));
 
 const LoadingFallback = () => (
   <div className="min-h-screen bg-gradient-to-br from-red-100 to-pink-100 flex items-center justify-center">
@@ -89,11 +93,14 @@ function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
             <Route path="/account" element={<PrivateRoute><Profile /></PrivateRoute>} />
-            <Route path="/quiz-history" element={<PrivateRoute><QuizHistory /></PrivateRoute>} />
+            <Route path="/practice" element={<PrivateRoute><Practice /></PrivateRoute>} />
+            <Route path="/quiz-history" element={<Navigate to="/practice#practice-history" replace />} />
             <Route path="/test" element={<PrivateRoute><Test /></PrivateRoute>} />
             <Route path="/edit" element={<PrivateRoute><EditPage /></PrivateRoute>} />
             <Route path="/admin" element={<PrivateRoute><AdminDashboard /></PrivateRoute>} />
-            <Route path="/admin/student-analytics" element={<PrivateRoute><AdminStudentAnalytics /></PrivateRoute>} />
+            <Route path="/admin/student-analytics" element={<AdminRoute><AdminStudentAnalytics /></AdminRoute>} />
+            <Route path="/admin/student-analytics/history" element={<AdminRoute><Navigate to="/admin/practice-exams" replace /></AdminRoute>} />
+            <Route path="/admin/student-analytics/statistics" element={<AdminRoute><Navigate to="/admin/practice-exams?tab=statistics" replace /></AdminRoute>} />
             <Route path="/admin/terms" element={<PrivateRoute><AdminTermManager /></PrivateRoute>} />
             <Route path="/teacher-stats" element={<PrivateRoute><TeacherStats /></PrivateRoute>} />
             <Route path="/sources" element={<PrivateRoute><SourceManager /></PrivateRoute>} />
@@ -128,6 +135,11 @@ function App() {
             <Route path="/teacher/lesson-designer" element={<RoleRoute roles={["teacher", "admin"]}><LessonDesignerPage /></RoleRoute>} />
             <Route path="/teacher/lessons" element={<RoleRoute roles={["teacher", "admin"]}><LessonPackagesPage /></RoleRoute>} />
             <Route path="/teacher/discussion" element={<RoleRoute roles={["teacher", "admin"]}><DiscussionGeneratorPage /></RoleRoute>} />
+            <Route path="/teacher/exams" element={<RoleRoute roles={["teacher"]}><ManageExams /></RoleRoute>} />
+            <Route path="/admin/practice-exams" element={<AdminRoute><AdminPracticeExams /></AdminRoute>} />
+            <Route path="/admin/exams" element={<AdminRoute><Navigate to="/admin/practice-exams?tab=exams" replace /></AdminRoute>} />
+            <Route path="/notifications" element={<RoleRoute roles={["user"]}><ExamInbox /></RoleRoute>} />
+            <Route path="/exams/:examId" element={<RoleRoute roles={["user"]}><StudentExam /></RoleRoute>} />
             <Route path="/access-auth" element={<AuthSuccess />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
