@@ -10,7 +10,6 @@ import {
   FaUserPlus,
   FaUser,
   FaSignOutAlt,
-  FaHistory,
   FaEdit,
   FaUserShield,
   FaFileAlt,
@@ -27,9 +26,11 @@ import {
   FaTachometerAlt,
   FaFileExcel
 } from "react-icons/fa";
+import { Bell } from "lucide-react";
 import { isTokenValid, clearAuthData } from "../utils/auth";
 import { API_ENDPOINTS } from "../config/api";
 import AcademicTermSelector from "../components/AcademicTermSelector";
+import { examRequest, EXAM_READ_EVENT, studentExams } from "../services/examsApi";
 
 const Navbar = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -39,6 +40,23 @@ const Navbar = () => {
   const [isTeacher, setIsTeacher] = useState(false);
   const [isAdminDropdownOpen, setIsAdminDropdownOpen] = useState(false);
   const [openTicketCount, setOpenTicketCount] = useState(0);
+  const [unreadExams, setUnreadExams] = useState(0);
+  const showExamNotifications = isLoggedIn && !isAdmin && !isTeacher;
+
+  useEffect(() => {
+    if (!showExamNotifications) return undefined;
+    const controller = new AbortController();
+    const refresh = () => examRequest(`${studentExams}/unread`, { signal: controller.signal })
+      .then(({ count }) => { if (!controller.signal.aborted) setUnreadExams(count); }).catch(() => {});
+    refresh();
+    const timer = window.setInterval(refresh, 30000);
+    window.addEventListener(EXAM_READ_EVENT, refresh);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener(EXAM_READ_EVENT, refresh);
+    };
+  }, [showExamNotifications]);
 
   // Kiểm tra trạng thái đăng nhập khi component được mount
   useEffect(() => {
@@ -139,6 +157,22 @@ const Navbar = () => {
     }
   }, [isLoggedIn]);
 
+  const examNav = (mobile = false) => {
+    if (isAdmin) return null;
+    const rolePath = isAdmin ? '/admin/exams' : '/teacher/exams';
+    const href = `/mini${showExamNotifications ? '/notifications' : rolePath}`;
+    const active = window.location.pathname === href || (showExamNotifications && window.location.pathname.startsWith('/mini/exams/'));
+    const label = showExamNotifications ? 'Thông báo' : 'Bài kiểm tra';
+    return <a href={href} aria-current={active ? 'page' : undefined}
+      aria-label={showExamNotifications && unreadExams > 0 ? `${label}, ${unreadExams} bài kiểm tra chưa đọc` : label}
+      onClick={mobile ? () => setIsMenuOpen(false) : undefined}
+      className={`flex items-center gap-1.5 rounded-lg font-medium whitespace-nowrap hover:bg-red-50 hover:text-red-700 ${mobile ? 'px-4 py-3' : 'px-2 py-2'} ${active ? 'bg-red-50 text-red-700' : 'text-gray-700'}`}>
+      {showExamNotifications ? <Bell size={16} aria-hidden="true" /> : <FaClipboardList aria-hidden="true" />}
+      <span className={mobile ? undefined : 'sr-only 2xl:not-sr-only'}>{label}</span>
+      {showExamNotifications && unreadExams > 0 && <span aria-hidden="true" className="rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{unreadExams > 99 ? '99+' : unreadExams}</span>}
+    </a>;
+  };
+
   return (
     <>
       <header
@@ -170,12 +204,10 @@ const Navbar = () => {
                 >
                   <FaComments className="mr-1 text-sm" /> Nhắn tin
                 </a>
-                <a
-                  href="/mini/quiz-history"
-                  className="text-gray-700 hover:text-red-600 hover:bg-red-50 transition-all duration-200 flex items-center px-2 py-2 rounded-lg font-medium"
-                >
-                  <FaHistory className="mr-1 text-sm" /> Lịch sử
+                <a href="/mini/practice" aria-current={window.location.pathname === "/mini/practice" ? "page" : undefined} className={`hover:text-red-600 hover:bg-red-50 transition-all duration-200 flex items-center px-2 py-2 rounded-lg font-medium whitespace-nowrap ${window.location.pathname === "/mini/practice" ? "bg-red-50 text-red-700" : "text-gray-700"}`}>
+                  <FaQuestionCircle className="mr-1 text-sm" /> Luyện tập
                 </a>
+                {examNav()}
                 <a
                   href="/mini/ai-qa"
                   className="text-gray-700 hover:text-red-600 hover:bg-red-50 transition-all duration-200 flex items-center px-2 py-2 rounded-lg font-medium"
@@ -276,6 +308,20 @@ const Navbar = () => {
                             onClick={() => setIsAdminDropdownOpen(false)}
                           >
                             <FaChartBar className="mr-2 text-sm inline" /> Quản lý phân tích sinh viên
+                          </a>
+                          <a
+                            href="/mini/admin/practice-exams"
+                            className="block px-4 py-2 text-sm text-gray-700 hover:bg-red-50 hover:text-red-600 transition-all duration-200"
+                            onClick={() => setIsAdminDropdownOpen(false)}
+                          >
+                            <FaChartBar className="mr-2 text-sm inline" /> Quản lý luyện tập kiểm tra
+                          </a>
+                          <a
+                            href="/mini/admin/practice-exams?tab=statistics"
+                            className="block px-4 py-2 text-sm text-gray-700 hover:bg-red-50 hover:text-red-600 transition-all duration-200"
+                            onClick={() => setIsAdminDropdownOpen(false)}
+                          >
+                            <FaChartBar className="mr-2 text-sm inline" /> Phân tích thống kê luyện tập
                           </a>
                           <a
                             href="/mini/admin/student-assignments"
@@ -399,6 +445,7 @@ const Navbar = () => {
               </>
             ) : (
               <>
+                <div className="lg:hidden">{examNav()}</div>
                 <AcademicTermSelector />
                 <a
                   href="/mini/account"
@@ -480,14 +527,10 @@ const Navbar = () => {
                         Nhắn tin
                       </a>
 
-                      <a
-                        href="/mini/quiz-history"
-                        className="flex items-center px-4 py-3 text-gray-700 hover:bg-red-50 hover:text-red-600 rounded-lg transition-all duration-200"
-                        onClick={() => setIsMenuOpen(false)}
-                      >
-                        <FaHistory className="mr-3 text-sm" />
-                        Lịch sử
+                      <a href="/mini/practice" onClick={() => setIsMenuOpen(false)} className="flex items-center px-4 py-3 text-gray-700 hover:bg-red-50 hover:text-red-600 rounded-lg transition-all duration-200">
+                        <FaQuestionCircle className="mr-3 text-sm" /> Luyện tập
                       </a>
+                      {examNav(true)}
                       <a
                         href="/mini/ai-qa"
                         className="flex items-center px-4 py-3 text-gray-700 hover:bg-red-50 hover:text-red-600 rounded-lg transition-all duration-200"
@@ -603,6 +646,22 @@ const Navbar = () => {
                           >
                             <FaChartBar className="mr-3 text-sm" />
                             Quản lý phân tích sinh viên
+                          </a>
+                          <a
+                            href="/mini/admin/practice-exams"
+                            className="flex items-center px-4 py-3 text-gray-700 hover:bg-red-50 hover:text-red-600 rounded-lg transition-all duration-200"
+                            onClick={() => setIsMenuOpen(false)}
+                          >
+                            <FaChartBar className="mr-3 text-sm" />
+                            Quản lý luyện tập kiểm tra
+                          </a>
+                          <a
+                            href="/mini/admin/practice-exams?tab=statistics"
+                            className="flex items-center px-4 py-3 text-gray-700 hover:bg-red-50 hover:text-red-600 rounded-lg transition-all duration-200"
+                            onClick={() => setIsMenuOpen(false)}
+                          >
+                            <FaChartBar className="mr-3 text-sm" />
+                            Phân tích thống kê luyện tập
                           </a>
                           <a
                             href="/mini/admin/student-assignments"

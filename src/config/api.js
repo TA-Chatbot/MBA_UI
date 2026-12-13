@@ -36,6 +36,9 @@ export const API_ENDPOINTS = {
   ADMIN_STUDENT_ASSIGNMENT_HISTORY_FILE: (uploadId) => `${AUTH_MINI_BASE}/admin/student-assignments/history/${encodeURIComponent(uploadId)}/file`,
   ADMIN_STUDENT_ASSIGNMENT_HISTORY_ITEM: (uploadId) => `${AUTH_MINI_BASE}/admin/student-assignments/history/${encodeURIComponent(uploadId)}`,
   ADMIN_STUDENT_ASSIGNMENT_DRIVE_FILES: `${AUTH_MINI_BASE}/admin/student-assignments/drive/files`,
+  TEACHER_EXAMS: `${AUTH_MINI_BASE}/teacher/exams`,
+  ADMIN_EXAMS_USAGE: `${AUTH_MINI_BASE}/admin/exams/usage`,
+  STUDENT_EXAMS: `${AUTH_MINI_BASE}/student/exams`,
   ADMIN_STUDENT_ASSIGNMENT_DRIVE_DOWNLOAD: `${AUTH_MINI_BASE}/admin/student-assignments/drive/download`,
 
   // Files (auth_mini endpoints)
@@ -158,6 +161,8 @@ export const API_ENDPOINTS = {
   ADMIN_LOGS: `${AUTH_MINI_BASE}/admin/logs`,
 
   // Admin - API performance dashboard (Langfuse report)
+  ADMIN_STUDENT_PRACTICE_REPORT: `${AUTH_MINI_BASE}/admin/student-practice/report`,
+  ADMIN_STUDENT_PRACTICE_ATTEMPTS: `${AUTH_MINI_BASE}/admin/student-practice/attempts`,
   ADMIN_PERFORMANCE_REPORT: `${AUTH_MINI_BASE}/admin/performance/report`,
   ADMIN_PERFORMANCE_SETTINGS: `${AUTH_MINI_BASE}/admin/performance/settings`,
   ADMIN_PERFORMANCE_TRACE: `${AUTH_MINI_BASE}/admin/performance/trace`,
