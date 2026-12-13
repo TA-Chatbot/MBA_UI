@@ -8,9 +8,14 @@ import rehypeKatex from 'rehype-katex';
 import { API_ENDPOINTS } from '../config/api';
 import QuizPopup from './QuizPopup';
 import { jwtDecode } from 'jwt-decode';
-import { Info, Minus, Plus, X, PanelLeftClose, PanelLeftOpen, MessageSquarePlus } from 'lucide-react';
+import { Info, Minus, Plus, X, PanelLeftClose, PanelLeftOpen, MessageSquarePlus, MoreHorizontal, Pencil, Trash2, Check, X as CancelIcon, Palette } from 'lucide-react';
 
 const timestamp = `${Date.now()}-${uuidv4()}`;
+const CHAT_MODES = [
+  { id: "default", label: "Trả lời trực tiếp" },
+  { id: "socratic", label: "Socratic" },
+  { id: "debate", label: "Debate" },
+];
 
 // Convert các delimiter LaTeX không chuẩn sang $...$ / $$...$$ để remark-math nhận được
 const preprocessMath = (text) => {
@@ -77,7 +82,7 @@ const ChatMessageRow = memo(function ChatMessageRow({ message }) {
 
   return (
     <div className={`flex w-full ${isUser ? "justify-end" : "justify-start"}`}>
-      <div className={`${isUser ? "max-w-[min(88%,42rem)] rounded-3xl bg-[#f4f4f4] px-5 py-3.5 text-gray-900" : "w-full max-w-3xl py-2 text-gray-800"} break-words ${message.historyId ? "opacity-90" : ""}`}>
+      <div className={`${isUser ? "chat-user-bubble max-w-[min(88%,42rem)] rounded-3xl bg-[#f4f4f4] px-5 py-3.5 text-gray-900" : "w-full max-w-3xl py-2 text-gray-800"} break-words ${message.historyId ? "opacity-90" : ""}`}>
         <ReactMarkdown
           className="text-[15px] whitespace-normal"
           remarkPlugins={REMARK_PLUGINS}
@@ -151,9 +156,23 @@ const UnifiedChatbot = ({
   const [messages, setMessages] = useState([]);
   const [sessionId, setSessionId] = useState(null);
   const [sessions, setSessions] = useState([]);
+  const [selectedMode, setSelectedMode] = useState("default");
+  const [chatTheme, setChatTheme] = useState(() => {
+    try {
+      const savedTheme = localStorage.getItem("mba-course-chat-theme");
+      return ["light", "dark", "winter"].includes(savedTheme) ? savedTheme : "light";
+    } catch {
+      return "light";
+    }
+  });
+  const [isModeFinished, setIsModeFinished] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isMobileHistoryOpen, setIsMobileHistoryOpen] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [sessionMenuId, setSessionMenuId] = useState(null);
+  const [editingSessionId, setEditingSessionId] = useState(null);
+  const [editingSessionTitle, setEditingSessionTitle] = useState("");
+  const [deletingSessionId, setDeletingSessionId] = useState(null);
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const [toastType, setToastType] = useState("success"); // success, error
@@ -162,6 +181,14 @@ const UnifiedChatbot = ({
   const speechRecognition = useRef(null);
   const inactivityTimerRef = useRef(null);
   const textareaRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("mba-course-chat-theme", chatTheme);
+    } catch {
+      // Theme stays active for this session when browser storage is unavailable.
+    }
+  }, [chatTheme]);
 
   // Các tin nhắn loading thú vị (memoized)
   const loadingMessages = useMemo(() => [
@@ -214,7 +241,8 @@ const UnifiedChatbot = ({
         text: chatItem.message,
         sender: "user",
         timestamp: new Date(chatItem.timestamp).toLocaleTimeString(),
-        historyId: chatItem._id
+        historyId: chatItem._id,
+        modeControl: Boolean(chatItem.mode_finished),
       });
 
       // Xử lý response của bot
@@ -292,6 +320,9 @@ const UnifiedChatbot = ({
       const history = data.history || data.chat_history || [];
       const formatted = formatChatHistoryToMessages(history);
       setMessages(formatted);
+      const savedMode = history.find((item) => ["default", "socratic", "debate"].includes(item.mode))?.mode || "default";
+      setSelectedMode(savedMode);
+      setIsModeFinished(Boolean(history[history.length - 1]?.mode_finished));
     } catch (error) {
       console.error('Error loading chat session:', error);
       setMessages([]);
@@ -303,9 +334,21 @@ const UnifiedChatbot = ({
   const startNewChat = useCallback(() => {
     rememberSessionId(uuidv4());
     setMessages([]);
+    setIsModeFinished(false);
   }, [rememberSessionId]);
 
+  const changeChatMode = useCallback((nextMode) => {
+    if (nextMode === selectedMode) return;
+    if (messages.some((message) => message.sender === "user" && !message.modeControl)) {
+      rememberSessionId(uuidv4());
+      setMessages([]);
+      setIsModeFinished(false);
+    }
+    setSelectedMode(nextMode);
+  }, [messages, rememberSessionId, selectedMode]);
+
   const openChatSession = useCallback((selectedSessionId) => {
+    setSessionMenuId(null);
     rememberSessionId(selectedSessionId);
     loadSessionMessages(selectedSessionId);
   }, [rememberSessionId, loadSessionMessages]);
@@ -355,6 +398,7 @@ const UnifiedChatbot = ({
         if (data.status === "ok") {
           setMessages([]);
           setSessions([]);
+          setIsModeFinished(false);
           rememberSessionId(uuidv4());
           showToastNotification(`🎉 Đã xóa thành công ${data.deleted_count} tin nhắn chat!`, "success");
         }
@@ -557,20 +601,26 @@ const UnifiedChatbot = ({
     });
   }, []);
 
-  const handleSendMessage = useCallback(async () => {
-    if (inputMessage.trim() !== "" && !isLoading) {
+  const handleSendMessage = useCallback(async (overrideText = null, options = {}) => {
+    const questionText = String(overrideText ?? inputMessage).trim();
+    const completedStudentTurns = messages.filter((message) => message.sender === "user" && !message.modeControl).length;
+    const modeLimit = selectedMode === "socratic" ? 5 : selectedMode === "debate" ? 3 : Infinity;
+    if (questionText && !isLoading && (options.modeFinish || completedStudentTurns < modeLimit)) {
       setIsLoading(true);
       setLoadingMessageIndex(0);
 
-      const questionText = inputMessage.trim();
       const newMessage = {
         id: uuidv4(),
         text: questionText,
         sender: "user",
         timestamp: new Date().toLocaleTimeString(),
+        modeControl: Boolean(options.modeFinish),
       };
       setMessages(prev => [...prev, newMessage]);
       setInputMessage("");
+      const modeTurn = options.modeFinish
+        ? Math.max(completedStudentTurns, 1)
+        : completedStudentTurns + 1;
 
       try {
         const activeSessionId = sessionId || ensureSessionId();
@@ -634,9 +684,13 @@ const UnifiedChatbot = ({
             true,
             activeSessionId
           );
+          const fallbackUrl = new URL(apiEndpoint, window.location.href);
+          fallbackUrl.searchParams.set('mode', selectedMode);
+          fallbackUrl.searchParams.set('modeTurn', String(modeTurn));
+          fallbackUrl.searchParams.set('modeFinish', String(Boolean(options.modeFinish)));
           const h = new Headers({ "ngrok-skip-browser-warning": "69420" });
           if (token) h.append('Authorization', `Bearer ${token}`);
-          const response = await fetch(apiEndpoint, { method: 'GET', headers: h });
+          const response = await fetch(fallbackUrl.toString(), { method: 'GET', headers: h });
           if (!response.ok) {
             throw new Error(`RAG HTTP ${response.status}`);
           }
@@ -667,10 +721,12 @@ const UnifiedChatbot = ({
               text: questionText,
               source: chatbotConfig.source,
               save: true,
-              mode: 'default',
+              mode: selectedMode,
               sessionId: activeSessionId,
               metadata: {
                 subjectName: chatbotConfig.name || '',
+                modeTurn,
+                modeFinish: Boolean(options.modeFinish),
               },
             }),
           });
@@ -743,6 +799,9 @@ const UnifiedChatbot = ({
             throw new Error('Stream rỗng');
           }
           applyBotUpdate({ streaming: false });
+          if (options.modeFinish || (selectedMode !== "default" && modeTurn >= modeLimit)) {
+            setIsModeFinished(true);
+          }
           if (fullText && isSpeakerActive) speakText(fullText);
         } catch (streamErr) {
           console.warn('Stream failed, fallback non-stream:', streamErr);
@@ -766,7 +825,7 @@ const UnifiedChatbot = ({
         if (chatbotConfig.id !== 0) loadCourseSessions();
       }
     }
-  }, [inputMessage, isLoading, chatbotConfig.id, chatbotConfig.name, chatbotConfig.source, username, sessionId, ensureSessionId, rememberSessionId, isSpeakerActive, speakText, setIsLoading, formatSourceLabels, loadCourseSessions]);
+  }, [inputMessage, isLoading, messages, selectedMode, chatbotConfig.id, chatbotConfig.name, chatbotConfig.source, username, sessionId, ensureSessionId, rememberSessionId, isSpeakerActive, speakText, setIsLoading, formatSourceLabels, loadCourseSessions]);
 
   const handleKeyPress = useCallback((e) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -830,6 +889,7 @@ const UnifiedChatbot = ({
     let cancelled = false;
     setMessages([]);
     setSessions([]);
+    setIsModeFinished(false);
     if (!chatbotConfig?.source || !username) return undefined;
 
     (async () => {
@@ -871,8 +931,114 @@ const UnifiedChatbot = ({
     };
   }, [isLoading, loadingMessages.length]);
 
+  const studentTurnCount = messages.filter((message) => message.sender === "user" && !message.modeControl).length;
+  const modeTurnLimit = selectedMode === "socratic" ? 5 : selectedMode === "debate" ? 3 : Infinity;
+  const modeLimitReached = selectedMode !== "default" && (isModeFinished || (!isLoading && studentTurnCount >= modeTurnLimit));
+  const canEndModeEarly = selectedMode !== "default" && !modeLimitReached && studentTurnCount > 0 && !isLoading;
+
+  const saveSessionTitle = async (item) => {
+    const itemId = item.session_id || item._id;
+    const title = editingSessionTitle.trim();
+    if (!title) {
+      setEditingSessionId(null);
+      return;
+    }
+    try {
+      const token = localStorage.getItem("access_token");
+      const response = await fetch(API_ENDPOINTS.CHAT_SESSION_DETAIL(itemId), {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": token ? `Bearer ${token}` : "",
+          "ngrok-skip-browser-warning": "69420",
+        },
+        body: JSON.stringify({ title }),
+      });
+      if (!response.ok) throw new Error(`Rename HTTP ${response.status}`);
+      setSessions((current) => current.map((session) =>
+        (session.session_id || session._id) === itemId ? { ...session, title } : session
+      ));
+      setEditingSessionId(null);
+      showToastNotification("Đã đổi tên cuộc trò chuyện.");
+    } catch (error) {
+      console.error("Error renaming chat session:", error);
+      showToastNotification("Không thể đổi tên cuộc trò chuyện. Vui lòng thử lại.", "error");
+    }
+  };
+
+  const deleteSingleSession = async () => {
+    if (!deletingSessionId) return;
+    const targetId = deletingSessionId;
+    setIsLoadingHistory(true);
+    try {
+      const token = localStorage.getItem("access_token");
+      const response = await fetch(API_ENDPOINTS.DELETE_CHAT_SESSION(targetId), {
+        method: "DELETE",
+        headers: {
+          "Authorization": token ? `Bearer ${token}` : "",
+          "ngrok-skip-browser-warning": "69420",
+        },
+      });
+      if (!response.ok) throw new Error(`Delete session HTTP ${response.status}`);
+      setSessions((current) => current.filter((session) => (session.session_id || session._id) !== targetId));
+      setDeletingSessionId(null);
+      setSessionMenuId(null);
+      if (targetId === sessionId) startNewChat();
+      showToastNotification("Đã xóa cuộc trò chuyện.");
+    } catch (error) {
+      console.error("Error deleting chat session:", error);
+      setDeletingSessionId(null);
+      showToastNotification("Không thể xóa cuộc trò chuyện. Vui lòng thử lại.", "error");
+    } finally {
+      setIsLoadingHistory(false);
+    }
+  };
+
+  const renderSessionRow = (item, mobile = false) => {
+    const itemId = item.session_id || item._id;
+    const title = item.title || item.first_message || item.last_message || "Cuộc trò chuyện mới";
+    const modeLabel = CHAT_MODES.find((mode) => mode.id === item.mode)?.label;
+    const active = itemId === sessionId;
+    return (
+      <div key={itemId} className={`group relative flex items-center rounded-lg ${active ? "bg-gray-200" : "hover:bg-gray-100"}`}>
+        {editingSessionId === itemId ? <input
+          autoFocus
+          maxLength={80}
+          value={editingSessionTitle}
+          onChange={(event) => setEditingSessionTitle(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") { event.preventDefault(); saveSessionTitle(item); }
+            if (event.key === "Escape") setEditingSessionId(null);
+          }}
+          aria-label="Tên cuộc trò chuyện"
+          className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-gray-500"
+        /> : <button
+          type="button"
+          onClick={() => { openChatSession(itemId); if (mobile) setIsMobileHistoryOpen(false); }}
+          className={`min-w-0 flex-1 truncate px-3 py-2.5 text-left text-sm transition ${active ? "text-gray-900" : "text-gray-700"}`}
+          title={title}
+        >{modeLabel ? `${title} · ${modeLabel}` : title}</button>}
+        {editingSessionId === itemId ? <div className="flex shrink-0 items-center pr-1">
+          <button type="button" onClick={() => saveSessionTitle(item)} className="rounded p-1.5 text-gray-600 hover:bg-white" title="Lưu tên" aria-label="Lưu tên"><Check size={15} /></button>
+          <button type="button" onClick={() => setEditingSessionId(null)} className="rounded p-1.5 text-gray-500 hover:bg-white" title="Hủy" aria-label="Hủy"><CancelIcon size={15} /></button>
+        </div> : <button
+          type="button"
+          onClick={() => setSessionMenuId((current) => current === itemId ? null : itemId)}
+          className={`mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-gray-500 hover:bg-white ${sessionMenuId === itemId ? "visible" : "md:invisible md:group-hover:visible"}`}
+          title="Tùy chọn cuộc trò chuyện"
+          aria-label="Tùy chọn cuộc trò chuyện"
+          aria-expanded={sessionMenuId === itemId}
+        ><MoreHorizontal size={17} /></button>}
+        {sessionMenuId === itemId && editingSessionId !== itemId && <div className="absolute right-1 top-10 z-30 w-40 rounded-lg border border-gray-200 bg-white p-1 shadow-lg">
+          <button type="button" onClick={() => { setEditingSessionId(itemId); setEditingSessionTitle(title); setSessionMenuId(null); }} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-gray-700 hover:bg-gray-100"><Pencil size={15} /> Đổi tên</button>
+          <button type="button" onClick={() => { setDeletingSessionId(itemId); setSessionMenuId(null); }} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-red-600 hover:bg-red-50"><Trash2 size={15} /> Xóa</button>
+        </div>}
+      </div>
+    );
+  };
+
   return (
-    <div className="relative flex h-full min-h-0 overflow-hidden bg-white text-gray-900">
+    <div className="chat-theme-shell relative flex h-full min-h-0 overflow-hidden bg-white text-gray-900" data-theme={chatTheme}>
       {isMobileHistoryOpen && <div className="absolute inset-0 z-40 flex bg-black/30 md:hidden" onClick={() => setIsMobileHistoryOpen(false)}>
         <aside className="flex h-full w-[min(20rem,85vw)] flex-col bg-[#f9f9f9] p-3 shadow-xl" onClick={(event) => event.stopPropagation()}>
           <div className="mb-3 flex items-center justify-between px-1">
@@ -880,13 +1046,16 @@ const UnifiedChatbot = ({
             <button type="button" onClick={() => setIsMobileHistoryOpen(false)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-200" aria-label="Đóng lịch sử"><X size={18} /></button>
           </div>
           <button type="button" onClick={() => { startNewChat(); setIsMobileHistoryOpen(false); }} className="mb-3 flex min-h-10 items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium hover:bg-gray-100"><MessageSquarePlus size={17} /> Chat mới</button>
+          <label className="mb-3 flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700">
+            <Palette size={16} className="shrink-0 text-gray-500" />
+            <span className="shrink-0 text-xs font-medium">Giao diện</span>
+            <select value={chatTheme} onChange={(event) => setChatTheme(event.target.value)} className="min-w-0 flex-1 bg-transparent text-right text-xs outline-none" aria-label="Chọn giao diện chat">
+              <option value="light">Sáng</option><option value="dark">Tối</option><option value="winter">Sương sớm</option>
+            </select>
+          </label>
           <p className="px-2 pb-2 text-xs font-medium text-gray-500">Các phiên gần đây</p>
           <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-            {sessions.map((item) => {
-              const itemId = item.session_id || item._id;
-              const title = item.title || item.first_message || item.last_message || "Cuộc trò chuyện mới";
-              return <button key={itemId} type="button" onClick={() => { openChatSession(itemId); setIsMobileHistoryOpen(false); }} className={`w-full truncate rounded-lg px-3 py-2.5 text-left text-sm ${itemId === sessionId ? "bg-gray-200" : "hover:bg-gray-100"}`}>{title}</button>;
-            })}
+            {sessions.map((item) => renderSessionRow(item, true))}
             {sessions.length === 0 && <p className="px-2 py-3 text-xs text-gray-500">Các cuộc trò chuyện của môn này sẽ xuất hiện ở đây.</p>}
           </div>
         </aside>
@@ -911,21 +1080,18 @@ const UnifiedChatbot = ({
               <MessageSquarePlus size={17} /> Chat mới
             </button>
           </div>
+          <label className="mx-3 mb-3 flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700">
+            <Palette size={16} className="shrink-0 text-gray-500" />
+            <span className="shrink-0 text-xs font-medium">Giao diện</span>
+            <select value={chatTheme} onChange={(event) => setChatTheme(event.target.value)} className="min-w-0 flex-1 bg-transparent text-right text-xs outline-none" aria-label="Chọn giao diện chat">
+              <option value="light">Sáng</option><option value="dark">Tối</option><option value="winter">Sương sớm</option>
+            </select>
+          </label>
           <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
             <p className="px-2 pb-2 pt-1 text-xs font-medium text-gray-500">Các phiên gần đây</p>
             {sessions.length === 0 && <p className="px-2 py-3 text-xs leading-5 text-gray-500">Các cuộc trò chuyện của môn này sẽ xuất hiện ở đây.</p>}
             <div className="space-y-1">
-              {sessions.map((item) => {
-                const itemId = item.session_id || item._id;
-                const title = item.title || item.first_message || item.last_message || "Cuộc trò chuyện mới";
-                return <button
-                  key={itemId}
-                  type="button"
-                  onClick={() => openChatSession(itemId)}
-                  className={`w-full truncate rounded-lg px-3 py-2.5 text-left text-sm transition ${itemId === sessionId ? "bg-gray-200 text-gray-900" : "text-gray-700 hover:bg-gray-100"}`}
-                  title={title}
-                >{title}</button>;
-              })}
+              {sessions.map((item) => renderSessionRow(item))}
             </div>
           </div>
         </>}
@@ -953,27 +1119,59 @@ const UnifiedChatbot = ({
         .katex {
           font-size: 1em;
         }
+
+        .chat-theme-shell[data-theme="dark"] { background: #111827; color: #e5e7eb; }
+        .chat-theme-shell[data-theme="winter"] { background: #f0f7ff; color: #19324d; }
+        .chat-theme-shell[data-theme="dark"] main,
+        .chat-theme-shell[data-theme="dark"] [class*="bg-white"] { background-color: #111827; color: #e5e7eb; }
+        .chat-theme-shell[data-theme="dark"] aside { background-color: #182235; border-color: #334155; }
+        .chat-theme-shell[data-theme="dark"] [class*="text-gray-900"],
+        .chat-theme-shell[data-theme="dark"] [class*="text-gray-800"],
+        .chat-theme-shell[data-theme="dark"] [class*="text-gray-700"],
+        .chat-theme-shell[data-theme="dark"] [class*="text-gray-600"] { color: #e5e7eb; }
+        .chat-theme-shell[data-theme="dark"] [class*="text-gray-500"] { color: #aab6c8; }
+        .chat-theme-shell[data-theme="dark"] [class*="border-gray-100"],
+        .chat-theme-shell[data-theme="dark"] [class*="border-gray-200"] { border-color: #334155; }
+        .chat-theme-shell[data-theme="dark"] [class*="hover:bg-gray-100"]:hover,
+        .chat-theme-shell[data-theme="dark"] [class*="hover:bg-gray-200"]:hover { background-color: #263449; }
+        .chat-theme-shell[data-theme="dark"] .chat-user-bubble { background: #263449; color: #f3f4f6; }
+        .chat-theme-shell[data-theme="winter"] main { background-color: #f0f7ff; }
+        .chat-theme-shell[data-theme="winter"] aside { background-color: #e1efff; border-color: #c6ddf5; }
+        .chat-theme-shell[data-theme="winter"] .chat-user-bubble { background: #dcecff; color: #19324d; }
+        .chat-theme-shell [data-chat-ambience] { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+        .chat-theme-shell [data-chat-ambience]::before,
+        .chat-theme-shell [data-chat-ambience]::after { content: ""; position: absolute; width: 15rem; height: 15rem; border-radius: 9999px; filter: blur(58px); opacity: .18; animation: chatDrift 16s ease-in-out infinite alternate; }
+        .chat-theme-shell [data-chat-ambience]::before { top: 8%; left: max(1rem, calc((100% - 64rem) / 2 - 14rem)); background: #eea9a3; }
+        .chat-theme-shell [data-chat-ambience]::after { right: max(1rem, calc((100% - 64rem) / 2 - 14rem)); bottom: 4%; background: #9bc9f5; animation-delay: -7s; }
+        .chat-theme-shell[data-theme="dark"] [data-chat-ambience]::before { background: #8d4e88; opacity: .2; }
+        .chat-theme-shell[data-theme="dark"] [data-chat-ambience]::after { background: #305f9a; opacity: .22; }
+        .chat-theme-shell[data-theme="winter"] [data-chat-ambience]::before { background: #a4c9f2; opacity: .32; }
+        .chat-theme-shell[data-theme="winter"] [data-chat-ambience]::after { background: #c4b7ee; opacity: .28; }
+        @keyframes chatDrift { from { transform: translate3d(0, -8px, 0) scale(.94); } to { transform: translate3d(0, 14px, 0) scale(1.06); } }
+        @media (max-width: 767px) { .chat-theme-shell [data-chat-ambience] { display: none; } }
+        @media (prefers-reduced-motion: reduce) { .chat-theme-shell [data-chat-ambience]::before, .chat-theme-shell [data-chat-ambience]::after { animation: none; } }
       `}</style>
-      <div ref={chatHistoryRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+      <div ref={chatHistoryRef} className="relative min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+        <div data-chat-ambience="true" aria-hidden="true" />
         {isLoadingHistory && (
-          <div className="mx-auto flex max-w-3xl items-center justify-center py-5 text-sm text-gray-500">
+          <div className="relative z-10 mx-auto flex max-w-3xl items-center justify-center py-5 text-sm text-gray-500">
             <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-gray-200 border-t-red-700"></div>
             Đang tải lịch sử chat...
           </div>
         )}
         {!isLoadingHistory && messages.length === 0 && (
-          <div className="mx-auto flex min-h-[45vh] max-w-3xl flex-col justify-center px-2 py-12">
-            <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Mình có thể giúp gì cho bạn?</h1>
-            <p className="mt-2 text-sm leading-6 text-gray-500">Hỏi về {chatbotConfig.name || "môn học này"}, hoặc chọn Luyện tập để ôn trắc nghiệm.</p>
+          <div className="relative z-10 mx-auto flex min-h-[45vh] max-w-3xl flex-col justify-center px-2 py-12">
+            <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{selectedMode === "debate" ? "Hãy nêu chủ đề và lập trường của bạn" : selectedMode === "socratic" ? "Bạn muốn cùng tìm hiểu điều gì?" : "Mình có thể giúp gì cho bạn?"}</h1>
+            <p className="mt-2 text-sm leading-6 text-gray-500">{selectedMode === "debate" ? "Trợ giảng sẽ bảo vệ lập trường đối lập và tranh luận tối đa 3 lượt." : selectedMode === "socratic" ? "Trợ giảng sẽ gợi mở từng bước, tối đa 5 lượt trao đổi." : `Hỏi về ${chatbotConfig.name || "môn học này"}, hoặc chọn Luyện tập để ôn trắc nghiệm.`}</p>
           </div>
         )}
-        <div className="mx-auto max-w-3xl space-y-7">
+        <div className="relative z-10 mx-auto max-w-3xl space-y-7">
           {messages.map((message) => (
             <ChatMessageRow key={message.id} message={message} />
           ))}
         </div>
         {isLoading && (
-          <div className="mx-auto mt-5 flex max-w-3xl items-center gap-3 py-2 text-sm text-gray-600">
+          <div className="relative z-10 mx-auto mt-5 flex max-w-3xl items-center gap-3 py-2 text-sm text-gray-600">
             <span className="flex gap-1" aria-hidden="true">
               <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-red-600"></span>
               <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-red-600 [animation-delay:120ms]"></span>
@@ -991,22 +1189,39 @@ const UnifiedChatbot = ({
             value={inputMessage}
             onChange={(e) => setInputMessage(e.target.value)}
             onKeyPress={handleKeyPress}
+            disabled={modeLimitReached}
             placeholder="Nhắn tin cho trợ giảng..."
             aria-label="Nhắn tin cho trợ giảng"
             className="max-h-40 min-h-12 w-full resize-none overflow-y-auto border-0 bg-transparent px-3 py-3 text-[15px] leading-6 text-gray-900 outline-none placeholder:text-gray-400 focus:ring-0"
             rows="1"
           />
           <div className="flex items-center justify-between gap-2 px-1 pb-1">
-            <button
-              onClick={handleOpenQuiz}
-              disabled={isLoadingChapters}
-              className="inline-flex min-h-9 items-center gap-2 rounded-full px-3 text-sm font-medium text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
-              title="Bắt đầu luyện tập trắc nghiệm"
-            >
-              <FaQuestionCircle className="text-red-700" />
-              <span>{isLoadingChapters ? "Đang tải..." : "Luyện tập"}</span>
-            </button>
+            <div className="flex min-w-0 items-center gap-1">
+              <select
+                value={selectedMode}
+                onChange={(event) => changeChatMode(event.target.value)}
+                disabled={isLoading}
+                aria-label="Chọn chế độ trả lời"
+                className="h-9 max-w-[10rem] rounded-full border-0 bg-gray-100 px-3 text-xs font-medium text-gray-700 outline-none focus:ring-2 focus:ring-gray-300 sm:max-w-none sm:text-sm"
+              >
+                {CHAT_MODES.map((mode) => <option key={mode.id} value={mode.id}>{mode.label}</option>)}
+              </select>
+              <button
+                onClick={handleOpenQuiz}
+                disabled={isLoadingChapters}
+                className="inline-flex min-h-9 items-center gap-2 rounded-full px-3 text-sm font-medium text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
+                title="Bắt đầu luyện tập trắc nghiệm"
+              >
+                <FaQuestionCircle className="text-red-700" />
+                <span className="hidden sm:inline">{isLoadingChapters ? "Đang tải..." : "Luyện tập"}</span>
+              </button>
+            </div>
             <div className="flex items-center gap-1">
+              {canEndModeEarly && <button
+                type="button"
+                onClick={() => handleSendMessage("Dừng chế độ hiện tại và tổng kết phiên giúp mình.", { modeFinish: true })}
+                className="rounded-full px-3 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100 sm:text-sm"
+              >Dừng & tổng kết</button>}
               <button
                 onClick={clearChatHistory}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-full text-gray-500 transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
@@ -1017,7 +1232,7 @@ const UnifiedChatbot = ({
               </button>
               <button
                 onClick={handleSendMessage}
-                disabled={!inputMessage.trim() || isLoading}
+                disabled={!inputMessage.trim() || isLoading || modeLimitReached}
                 className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gray-900 text-white transition hover:bg-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400"
                 title="Gửi tin nhắn"
                 aria-label="Gửi tin nhắn"
@@ -1026,6 +1241,7 @@ const UnifiedChatbot = ({
               </button>
             </div>
           </div>
+          {modeLimitReached && <p className="px-3 pb-1 text-xs text-gray-500">Phiên {CHAT_MODES.find((mode) => mode.id === selectedMode)?.label} đã kết thúc. Chọn “Chat mới” để bắt đầu lại.</p>}
         </div>
       </div>
       </main>
@@ -1039,6 +1255,19 @@ const UnifiedChatbot = ({
           answerDisplayMode={answerDisplayMode}
           onExplanationRequest={handleExplanationRequest}
         />
+      )}
+
+      {deletingSessionId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="presentation" onClick={() => setDeletingSessionId(null)}>
+          <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="delete-session-title" onClick={(event) => event.stopPropagation()}>
+            <h2 id="delete-session-title" className="text-base font-semibold text-gray-900">Xóa cuộc trò chuyện này?</h2>
+            <p className="mt-2 text-sm leading-6 text-gray-600">Lịch sử của phiên chat sẽ bị xóa và không thể khôi phục.</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setDeletingSessionId(null)} className="rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
+              <button type="button" onClick={deleteSingleSession} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">Xóa</button>
+            </div>
+          </div>
+        </div>
       )}
 
       {showChapterSelector && (
