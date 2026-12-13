@@ -270,6 +270,7 @@ export default function AdminStudentAssignments() {
             <FileSpreadsheet size={27} className="text-red-700" aria-hidden="true" />
             <span className="mt-2 font-medium text-gray-800">{file?.name || 'Chọn file Excel để tải lên'}</span>
             <span className="mt-1 text-sm text-gray-500">Chấp nhận .xlsx, .xls</span>
+            <span className="mt-1 text-sm text-gray-500">Thêm cột Lớp học phần để giao bài kiểm tra theo lớp.</span>
             <input id="student-assignment-file" type="file" accept=".xlsx,.xls" className="sr-only" onChange={(event) => selectFile(event.target.files?.[0])} />
           </label>
           {file && <div className="mt-2 flex items-center justify-between gap-3 text-sm text-gray-600"><span className="truncate">File đang chọn: {file.name}</span><button type="button" onClick={() => uploadId ? removeUpload(uploadId) : selectFile(null)} title="Gỡ file đang chọn" aria-label="Gỡ file đang chọn" className="inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-red-700 hover:bg-red-50"><X size={16} /> Gỡ file</button></div>}
@@ -346,12 +347,12 @@ export default function AdminStudentAssignments() {
             <section className="min-w-0 overflow-hidden rounded-md border border-gray-200">
               <div className="border-b border-gray-200 bg-gray-50 px-4 py-3">
                 <h3 className="text-sm font-semibold text-gray-900">Thông tin sẽ ghép vào hệ thống</h3>
-                <p className="mt-1 text-xs text-gray-500">Mã sinh viên, họ tên và môn học sẽ được thêm vào student_chatbots.</p>
+                <p className="mt-1 text-xs text-gray-500">Đối chiếu mã sinh viên, họ tên, môn học và lớp trước khi xác nhận.</p>
               </div>
               <div className="max-h-[65vh] min-h-[480px] overflow-auto">
                 <table className="w-full min-w-[480px] text-left text-sm">
-                  <thead className="sticky top-0 border-b border-gray-200 bg-white text-xs uppercase text-gray-600"><tr><th className="px-3 py-3">Mã sinh viên</th><th className="px-3 py-3">Họ tên</th><th className="px-3 py-3">Môn học</th></tr></thead>
-                  <tbody>{report.students?.map((student) => <tr key={student.student_id} className="border-b border-gray-100"><td className="px-3 py-2 font-medium text-gray-900">{student.student_id}</td><td className="px-3 py-2 text-gray-700">{student.full_name || <span className="text-amber-700">Chưa có tên</span>}</td><td className="px-3 py-2 text-gray-700">{student.subject_ids.join(', ') || '—'}</td></tr>)}</tbody>
+                  <thead className="sticky top-0 border-b border-gray-200 bg-white text-xs uppercase text-gray-600"><tr><th className="px-3 py-3">Mã sinh viên</th><th className="px-3 py-3">Họ tên</th><th className="px-3 py-3">Môn học</th><th className="px-3 py-3">Lớp học phần</th></tr></thead>
+                  <tbody>{report.students?.map((student) => <tr key={student.student_id} className="border-b border-gray-100"><td className="px-3 py-2 font-medium text-gray-900">{student.student_id}</td><td className="px-3 py-2 text-gray-700">{student.full_name || <span className="text-amber-700">Chưa có tên</span>}</td><td className="px-3 py-2 text-gray-700">{student.subject_ids.join(', ') || '—'}</td><td className="px-3 py-2 text-gray-700">{student.subject_ids.map((topic) => student.course_classes?.[topic]).filter(Boolean).join(', ') || '—'}</td></tr>)}</tbody>
                 </table>
               </div>
             </section>
