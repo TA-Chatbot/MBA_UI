@@ -292,47 +292,81 @@ const ChatUI = () => {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col">
         <Navbar />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-12 pt-28 sm:px-6 lg:px-8">
-          <section className="mb-8 flex flex-col gap-5 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:flex-row sm:items-end sm:justify-between sm:p-8">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-12 pt-24 sm:px-6 sm:pt-28 lg:px-8">
+          <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="mb-2 text-sm font-semibold uppercase tracking-[0.16em] text-red-700">Trợ giảng AI PTIT</p>
-              <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Bạn muốn học môn nào?</h1>
-              <p className="mt-2 max-w-xl text-slate-600">Chọn một học phần để bắt đầu trao đổi với trợ giảng AI của môn đó.</p>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">Môn học của bạn</h1>
+              <p className="mt-1 text-sm text-slate-500">{chatbots.length} học phần trong học kỳ này</p>
             </div>
-            <label className="block w-full sm:w-80">
-              <span className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
-                <FaCalendarAlt className="text-red-700" /> Học kỳ
-              </span>
-              <select
-                aria-label="Chọn học kỳ"
-                value={selectedTerm || latestTerm}
-                onChange={handleTermChange}
-                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-red-600 focus:ring-4 focus:ring-red-100"
-              >
-                {terms.map((term) => {
-                  const locked = !canSelectTerm && term.term !== latestTerm;
-                  return (
-                    <option key={term.term} value={term.term} disabled={locked}>
-                      {getTermLabel(term)}{locked ? " · Chưa mở" : ""}
-                    </option>
-                  );
-                })}
-              </select>
-              {!canSelectTerm && <span className="mt-2 block text-xs text-slate-500">Hiện sinh viên chỉ truy cập được học kỳ mới nhất.</span>}
-            </label>
-          </section>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <label className="flex items-center gap-2 text-sm font-medium text-slate-600">
+                <FaCalendarAlt className="shrink-0 text-red-700" />
+                <span className="sr-only">Học kỳ</span>
+                <select
+                  aria-label="Chọn học kỳ"
+                  value={selectedTerm || latestTerm}
+                  onChange={handleTermChange}
+                  className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-red-600 focus:ring-4 focus:ring-red-100 sm:w-56 sm:flex-none"
+                >
+                  {terms.map((term) => {
+                    const locked = !canSelectTerm && term.term !== latestTerm;
+                    return (
+                      <option key={term.term} value={term.term} disabled={locked}>
+                        {getTermLabel(term)}{locked ? " · Chưa mở" : ""}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+              {chatbots.length > 6 && (
+                <div className="relative w-full max-w-xs">
+                  <input
+                    type="search"
+                    aria-label="Tìm môn học"
+                    placeholder="Tìm môn học..."
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    className="h-11 w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3 text-sm outline-none focus:border-red-600 focus:ring-4 focus:ring-red-100"
+                  />
+                  <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {filteredChatbots.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center text-slate-500">Không tìm thấy môn học phù hợp.</div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredChatbots.map((chatbot) => (
+                <button
+                  key={chatbot.id}
+                  type="button"
+                  onClick={() => handleCourseSelect(chatbot)}
+                  className="group flex min-h-48 flex-col rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-red-300 hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-red-100"
+                >
+                  <span className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-red-50 text-red-700 transition group-hover:bg-red-700 group-hover:text-white">
+                    <FaBookOpen className="text-lg" />
+                  </span>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">{chatbot.source || chatbot.quizTopic}</span>
+                  <span className="mt-1 text-lg font-bold leading-snug text-slate-900">{chatbot.name || getChatbotLabel(chatbot)}</span>
+                  <span className="mt-auto flex items-center gap-2 pt-5 text-sm font-semibold text-red-700">Vào học <FaArrowRight className="transition group-hover:translate-x-1" /></span>
+                </button>
+              ))}
+            </div>
+          )}
 
           {chatbots.length >= 2 && (
-            <section className="mb-10" aria-labelledby="group-chat-heading">
+            <section className="mt-12 border-t border-slate-200 pt-8" aria-labelledby="group-chat-heading">
               <div className="mb-4 flex items-center justify-between gap-3">
                 <div>
-                  <h2 id="group-chat-heading" className="text-xl font-bold text-slate-900">Nhóm chat</h2>
+                  <h2 id="group-chat-heading" className="text-lg font-bold text-slate-900">Nhóm chat</h2>
                   <p className="mt-1 text-sm text-slate-500">Hỏi nhiều trợ giảng cùng lúc: các trợ giảng bàn với nhau rồi trả lời.</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsCreatingGroup(true)}
-                  className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl bg-red-700 px-4 text-sm font-semibold text-white transition hover:bg-red-800 focus:outline-none focus:ring-4 focus:ring-red-100"
+                  className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-red-700 px-4 text-sm font-semibold text-white transition hover:bg-red-800 focus:outline-none focus:ring-4 focus:ring-red-100"
                 >
                   <FaPlus className="h-3 w-3" /> Tạo nhóm
                 </button>
@@ -360,50 +394,7 @@ const ChatUI = () => {
               )}
             </section>
           )}
-
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-xl font-bold text-slate-900">Môn học của bạn</h2>
-              <p className="mt-1 text-sm text-slate-500">{chatbots.length} học phần trong học kỳ này</p>
-            </div>
-            {chatbots.length > 6 && (
-              <div className="relative w-full max-w-xs">
-                <input
-                  type="search"
-                  aria-label="Tìm môn học"
-                  placeholder="Tìm môn học..."
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  className="h-11 w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3 text-sm outline-none focus:border-red-600 focus:ring-4 focus:ring-red-100"
-                />
-                <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              </div>
-            )}
-          </div>
-
-          {filteredChatbots.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center text-slate-500">Không tìm thấy môn học phù hợp.</div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredChatbots.map((chatbot) => (
-                <button
-                  key={chatbot.id}
-                  type="button"
-                  onClick={() => handleCourseSelect(chatbot)}
-                  className="group flex min-h-48 flex-col rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-red-300 hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-red-100"
-                >
-                  <span className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-red-50 text-red-700 transition group-hover:bg-red-700 group-hover:text-white">
-                    <FaBookOpen className="text-lg" />
-                  </span>
-                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">{chatbot.source || chatbot.quizTopic}</span>
-                  <span className="mt-1 text-lg font-bold leading-snug text-slate-900">{chatbot.name || getChatbotLabel(chatbot)}</span>
-                  <span className="mt-auto flex items-center gap-2 pt-5 text-sm font-semibold text-red-700">Vào học <FaArrowRight className="transition group-hover:translate-x-1" /></span>
-                </button>
-              ))}
-            </div>
-          )}
         </main>
-        <Footer />
         {isCreatingGroup && (
           <CreateGroupModal chatbots={chatbots} onClose={() => setIsCreatingGroup(false)} onCreated={handleGroupCreated} />
         )}
