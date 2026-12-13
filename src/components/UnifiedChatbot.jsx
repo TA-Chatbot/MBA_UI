@@ -8,13 +8,18 @@ import rehypeKatex from 'rehype-katex';
 import { API_ENDPOINTS } from '../config/api';
 import QuizPopup from './QuizPopup';
 import { jwtDecode } from 'jwt-decode';
-import { Info, Minus, Plus, X, PanelLeftClose, PanelLeftOpen, MessageSquarePlus, MoreHorizontal, Pencil, Trash2, Check, X as CancelIcon, Palette } from 'lucide-react';
+import { Info, Minus, Plus, X, PanelLeftClose, PanelLeftOpen, MessageSquarePlus, MoreHorizontal, Pencil, Trash2, Check, X as CancelIcon, Palette, BookOpen, Lightbulb, Swords } from 'lucide-react';
 
 const timestamp = `${Date.now()}-${uuidv4()}`;
 const CHAT_MODES = [
   { id: "default", label: "Trả lời trực tiếp" },
   { id: "socratic", label: "Socratic" },
   { id: "debate", label: "Debate" },
+];
+const CHAT_MODE_GUIDE = [
+  { id: "default", title: "Trả lời trực tiếp", description: "Hỏi nhanh về kiến thức, khái niệm và tài liệu môn học.", example: "Giải thích ngắn gọn khái niệm định vị thương hiệu.", Icon: BookOpen },
+  { id: "socratic", title: "Socratic", description: "Trợ giảng hỏi gợi mở để bạn tự phân tích và tìm lời giải.", example: "Cùng mình phân tích vì sao khách hàng chọn sản phẩm này.", Icon: Lightbulb },
+  { id: "debate", title: "Debate", description: "AI giữ lập trường đối lập để bạn luyện lập luận và phản biện.", example: "Mình cho rằng giảm giá luôn giúp tăng doanh thu.", Icon: Swords },
 ];
 
 // Convert các delimiter LaTeX không chuẩn sang $...$ / $$...$$ để remark-math nhận được
@@ -76,7 +81,7 @@ const MD_COMPONENTS = {
 // Một row là hàm thuần của `message`. memo() so sánh shallow prop `message`:
 // khi stream token, applyBotUpdate chỉ thay object của bubble đang chạy nên
 // các tin nhắn còn lại giữ nguyên identity và bỏ qua được re-render.
-const ChatMessageRow = memo(function ChatMessageRow({ message }) {
+const ChatMessageRow = memo(function ChatMessageRow({ message, onShowSources }) {
   const mdText = useMemo(() => preprocessMath(message.text || ''), [message.text]);
   const isUser = message.sender === "user";
 
@@ -101,6 +106,12 @@ const ChatMessageRow = memo(function ChatMessageRow({ message }) {
             {message.historyId && <span className="text-xs opacity-70">📜 </span>}
             {message.streaming ? 'Đang trả lời...' : message.timestamp}
           </p>
+          {!isUser && Array.isArray(message.sources) && message.sources.length > 0 && <button
+            type="button"
+            onClick={() => onShowSources?.(message.sources)}
+            className="ml-3 rounded-full px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
+            aria-label={`Xem ${message.sources.length} nguồn tài liệu`}
+          ><BookOpen size={13} className="mr-1 inline" />Nguồn ({message.sources.length})</button>}
           {/* {message.sender === "bot" && (
             <div className="flex items-center space-x-2">
               <button
@@ -160,7 +171,7 @@ const UnifiedChatbot = ({
   const [chatTheme, setChatTheme] = useState(() => {
     try {
       const savedTheme = localStorage.getItem("mba-course-chat-theme");
-      return ["light", "dark", "winter"].includes(savedTheme) ? savedTheme : "light";
+      return ["light", "dark", "winter", "forest"].includes(savedTheme) ? savedTheme : "light";
     } catch {
       return "light";
     }
@@ -168,6 +179,7 @@ const UnifiedChatbot = ({
   const [isModeFinished, setIsModeFinished] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isMobileHistoryOpen, setIsMobileHistoryOpen] = useState(false);
+  const [isMobileModeGuideOpen, setIsMobileModeGuideOpen] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [sessionMenuId, setSessionMenuId] = useState(null);
   const [editingSessionId, setEditingSessionId] = useState(null);
@@ -1000,7 +1012,7 @@ const UnifiedChatbot = ({
     const modeLabel = CHAT_MODES.find((mode) => mode.id === item.mode)?.label;
     const active = itemId === sessionId;
     return (
-      <div key={itemId} className={`group relative flex items-center rounded-lg ${active ? "bg-gray-200" : "hover:bg-gray-100"}`}>
+      <div key={itemId} data-chat-session-row data-active={active ? "true" : "false"} className={`group relative flex items-center rounded-lg ${active ? "bg-gray-200" : "hover:bg-gray-100"}`}>
         {editingSessionId === itemId ? <input
           autoFocus
           maxLength={80}
@@ -1048,9 +1060,9 @@ const UnifiedChatbot = ({
           <button type="button" onClick={() => { startNewChat(); setIsMobileHistoryOpen(false); }} className="mb-3 flex min-h-10 items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium hover:bg-gray-100"><MessageSquarePlus size={17} /> Chat mới</button>
           <label className="mb-3 flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700">
             <Palette size={16} className="shrink-0 text-gray-500" />
-            <span className="shrink-0 text-xs font-medium">Giao diện</span>
+            <span className="shrink-0 text-xs font-medium">Chủ đề</span>
             <select value={chatTheme} onChange={(event) => setChatTheme(event.target.value)} className="min-w-0 flex-1 bg-transparent text-right text-xs outline-none" aria-label="Chọn giao diện chat">
-              <option value="light">Sáng</option><option value="dark">Tối</option><option value="winter">Sương sớm</option>
+              <option value="light">PTIT sáng</option><option value="dark">Cực quang</option><option value="winter">Hoàng hôn</option><option value="forest">Rừng sâu</option>
             </select>
           </label>
           <p className="px-2 pb-2 text-xs font-medium text-gray-500">Các phiên gần đây</p>
@@ -1082,9 +1094,9 @@ const UnifiedChatbot = ({
           </div>
           <label className="mx-3 mb-3 flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700">
             <Palette size={16} className="shrink-0 text-gray-500" />
-            <span className="shrink-0 text-xs font-medium">Giao diện</span>
+            <span className="shrink-0 text-xs font-medium">Chủ đề</span>
             <select value={chatTheme} onChange={(event) => setChatTheme(event.target.value)} className="min-w-0 flex-1 bg-transparent text-right text-xs outline-none" aria-label="Chọn giao diện chat">
-              <option value="light">Sáng</option><option value="dark">Tối</option><option value="winter">Sương sớm</option>
+              <option value="light">PTIT sáng</option><option value="dark">Cực quang</option><option value="winter">Hoàng hôn</option><option value="forest">Rừng sâu</option>
             </select>
           </label>
           <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
@@ -1096,9 +1108,23 @@ const UnifiedChatbot = ({
           </div>
         </>}
       </aside>
+      {isMobileModeGuideOpen && <div className="absolute inset-0 z-40 flex justify-end bg-black/30 xl:hidden" onClick={() => setIsMobileModeGuideOpen(false)}>
+        <aside className="flex h-full w-[min(21rem,90vw)] flex-col overflow-y-auto bg-white p-4 shadow-xl" onClick={(event) => event.stopPropagation()}>
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div><h2 className="text-base font-semibold text-gray-900">Chọn cách học</h2><p className="mt-1 text-xs leading-5 text-gray-500">Đổi chế độ bất cứ lúc nào.</p></div>
+            <button type="button" onClick={() => setIsMobileModeGuideOpen(false)} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100" aria-label="Đóng giới thiệu chế độ"><X size={18} /></button>
+          </div>
+          <div className="space-y-3">{CHAT_MODE_GUIDE.map(({ id, title, description, example, Icon }) => <button key={id} type="button" data-chat-mode-card data-active={selectedMode === id ? "true" : "false"} onClick={() => { changeChatMode(id); setIsMobileModeGuideOpen(false); }} className={`w-full rounded-xl border p-3 text-left transition ${selectedMode === id ? "border-red-300 bg-red-50 ring-1 ring-red-100" : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"}`}>
+            <span className="flex items-center gap-2 text-sm font-semibold text-gray-900"><Icon size={17} className="chat-mode-icon text-red-700" />{title}{selectedMode === id && <span className="chat-mode-selected ml-auto text-[10px] font-medium text-red-700">Đang chọn</span>}</span>
+            <span className="chat-mode-description mt-2 block text-xs leading-5 text-gray-600">{description}</span>
+            <span className="chat-mode-example mt-2 block rounded-lg bg-white/80 px-2.5 py-2 text-xs leading-5 text-gray-500">Ví dụ: “{example}”</span>
+          </button>)}</div>
+        </aside>
+      </div>}
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <div className="flex h-12 shrink-0 items-center border-b border-gray-100 px-3 md:hidden">
-        <button type="button" onClick={() => setIsMobileHistoryOpen(true)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100" aria-label="Mở lịch sử chat" title="Lịch sử chat"><FaHistory /></button>
+      <div className="flex h-12 shrink-0 items-center border-b border-gray-100 px-3 xl:hidden">
+        <button type="button" onClick={() => setIsMobileHistoryOpen(true)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 md:hidden" aria-label="Mở lịch sử chat" title="Lịch sử chat"><FaHistory /></button>
+        <button type="button" onClick={() => setIsMobileModeGuideOpen(true)} className="ml-1 inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-medium text-gray-700 hover:bg-gray-100 xl:hidden" aria-label="Xem các chế độ học"><Info size={16} />Cách học</button>
       </div>
       <style>{`
         @keyframes loadingProgress {
@@ -1120,35 +1146,128 @@ const UnifiedChatbot = ({
           font-size: 1em;
         }
 
-        .chat-theme-shell[data-theme="dark"] { background: #111827; color: #e5e7eb; }
-        .chat-theme-shell[data-theme="winter"] { background: #f0f7ff; color: #19324d; }
+        .chat-theme-shell[data-theme="dark"] {
+          --chat-bg: #080e1d; --chat-surface: #0d1628; --chat-side: #101b30;
+          --chat-text: #f1f5ff; --chat-muted: #a8b8d2; --chat-border: #25324a; --chat-bubble: #1b3152;
+          background: var(--chat-bg); color: var(--chat-text); color-scheme: dark;
+        }
+        .chat-theme-shell[data-theme="winter"] {
+          --chat-bg: #1a1022; --chat-surface: #201429; --chat-side: #281831;
+          --chat-text: #fff4f1; --chat-muted: #d2b8c8; --chat-border: #493049; --chat-bubble: #48243c;
+          background: var(--chat-bg); color: var(--chat-text); color-scheme: dark;
+        }
+        .chat-theme-shell[data-theme="forest"] {
+          --chat-bg: #071713; --chat-surface: #0d211a; --chat-side: #10271e;
+          --chat-text: #edfff4; --chat-muted: #a6c9b2; --chat-border: #254638; --chat-bubble: #1c4432;
+          background: var(--chat-bg); color: var(--chat-text); color-scheme: dark;
+        }
         .chat-theme-shell[data-theme="dark"] main,
-        .chat-theme-shell[data-theme="dark"] [class*="bg-white"] { background-color: #111827; color: #e5e7eb; }
-        .chat-theme-shell[data-theme="dark"] aside { background-color: #182235; border-color: #334155; }
+        .chat-theme-shell[data-theme="winter"] main,
+        .chat-theme-shell[data-theme="forest"] main,
+        .chat-theme-shell[data-theme="dark"] [class*="bg-white"],
+        .chat-theme-shell[data-theme="winter"] [class*="bg-white"],
+        .chat-theme-shell[data-theme="forest"] [class*="bg-white"] { background-color: var(--chat-surface) !important; color: var(--chat-text); }
+        .chat-theme-shell[data-theme="dark"] aside,
+        .chat-theme-shell[data-theme="winter"] aside,
+        .chat-theme-shell[data-theme="forest"] aside { background-color: var(--chat-side) !important; border-color: var(--chat-border); }
         .chat-theme-shell[data-theme="dark"] [class*="text-gray-900"],
         .chat-theme-shell[data-theme="dark"] [class*="text-gray-800"],
         .chat-theme-shell[data-theme="dark"] [class*="text-gray-700"],
-        .chat-theme-shell[data-theme="dark"] [class*="text-gray-600"] { color: #e5e7eb; }
-        .chat-theme-shell[data-theme="dark"] [class*="text-gray-500"] { color: #aab6c8; }
+        .chat-theme-shell[data-theme="dark"] [class*="text-gray-600"],
+        .chat-theme-shell[data-theme="winter"] [class*="text-gray-900"],
+        .chat-theme-shell[data-theme="winter"] [class*="text-gray-800"],
+        .chat-theme-shell[data-theme="winter"] [class*="text-gray-700"],
+        .chat-theme-shell[data-theme="winter"] [class*="text-gray-600"],
+        .chat-theme-shell[data-theme="forest"] [class*="text-gray-900"],
+        .chat-theme-shell[data-theme="forest"] [class*="text-gray-800"],
+        .chat-theme-shell[data-theme="forest"] [class*="text-gray-700"],
+        .chat-theme-shell[data-theme="forest"] [class*="text-gray-600"] { color: var(--chat-text); }
+        .chat-theme-shell[data-theme="dark"] [class*="text-gray-500"],
+        .chat-theme-shell[data-theme="winter"] [class*="text-gray-500"],
+        .chat-theme-shell[data-theme="forest"] [class*="text-gray-500"] { color: var(--chat-muted); }
         .chat-theme-shell[data-theme="dark"] [class*="border-gray-100"],
-        .chat-theme-shell[data-theme="dark"] [class*="border-gray-200"] { border-color: #334155; }
+        .chat-theme-shell[data-theme="dark"] [class*="border-gray-200"],
+        .chat-theme-shell[data-theme="winter"] [class*="border-gray-100"],
+        .chat-theme-shell[data-theme="winter"] [class*="border-gray-200"],
+        .chat-theme-shell[data-theme="forest"] [class*="border-gray-100"],
+        .chat-theme-shell[data-theme="forest"] [class*="border-gray-200"] { border-color: var(--chat-border); }
+        .chat-theme-shell[data-theme="dark"] [class*="bg-gray-50"],
+        .chat-theme-shell[data-theme="dark"] [class*="bg-gray-100"],
+        .chat-theme-shell[data-theme="winter"] [class*="bg-gray-50"],
+        .chat-theme-shell[data-theme="winter"] [class*="bg-gray-100"],
+        .chat-theme-shell[data-theme="forest"] [class*="bg-gray-50"],
+        .chat-theme-shell[data-theme="forest"] [class*="bg-gray-100"] { background-color: var(--chat-side); }
         .chat-theme-shell[data-theme="dark"] [class*="hover:bg-gray-100"]:hover,
-        .chat-theme-shell[data-theme="dark"] [class*="hover:bg-gray-200"]:hover { background-color: #263449; }
-        .chat-theme-shell[data-theme="dark"] .chat-user-bubble { background: #263449; color: #f3f4f6; }
-        .chat-theme-shell[data-theme="winter"] main { background-color: #f0f7ff; }
-        .chat-theme-shell[data-theme="winter"] aside { background-color: #e1efff; border-color: #c6ddf5; }
-        .chat-theme-shell[data-theme="winter"] .chat-user-bubble { background: #dcecff; color: #19324d; }
+        .chat-theme-shell[data-theme="dark"] [class*="hover:bg-gray-200"]:hover,
+        .chat-theme-shell[data-theme="winter"] [class*="hover:bg-gray-100"]:hover,
+        .chat-theme-shell[data-theme="winter"] [class*="hover:bg-gray-200"]:hover,
+        .chat-theme-shell[data-theme="forest"] [class*="hover:bg-gray-100"]:hover,
+        .chat-theme-shell[data-theme="forest"] [class*="hover:bg-gray-200"]:hover { background-color: var(--chat-border); }
+        .chat-theme-shell[data-theme="dark"] [data-chat-session-row][data-active="true"],
+        .chat-theme-shell[data-theme="winter"] [data-chat-session-row][data-active="true"],
+        .chat-theme-shell[data-theme="forest"] [data-chat-session-row][data-active="true"] { background-color: var(--chat-border); }
+        .chat-theme-shell[data-theme="dark"] [data-chat-session-row] [class*="hover:bg-white"]:hover,
+        .chat-theme-shell[data-theme="winter"] [data-chat-session-row] [class*="hover:bg-white"]:hover,
+        .chat-theme-shell[data-theme="forest"] [data-chat-session-row] [class*="hover:bg-white"]:hover { background-color: var(--chat-border); }
+        .chat-theme-shell[data-theme="dark"] [data-chat-mode-card],
+        .chat-theme-shell[data-theme="winter"] [data-chat-mode-card],
+        .chat-theme-shell[data-theme="forest"] [data-chat-mode-card] { background-color: var(--chat-side); border-color: var(--chat-border); color: var(--chat-text); }
+        .chat-theme-shell[data-theme="dark"] [data-chat-mode-card][data-active="true"] { background: #203054; border-color: #62d8ef; box-shadow: 0 0 0 1px rgba(98,216,239,.22); }
+        .chat-theme-shell[data-theme="winter"] [data-chat-mode-card][data-active="true"] { background: #47243d; border-color: #fb7185; box-shadow: 0 0 0 1px rgba(251,113,133,.2); }
+        .chat-theme-shell[data-theme="forest"] [data-chat-mode-card][data-active="true"] { background: #173c2d; border-color: #4ade80; box-shadow: 0 0 0 1px rgba(74,222,128,.2); }
+        .chat-theme-shell[data-theme="dark"] .chat-mode-example,
+        .chat-theme-shell[data-theme="winter"] .chat-mode-example,
+        .chat-theme-shell[data-theme="forest"] .chat-mode-example { background: rgba(0,0,0,.18) !important; color: var(--chat-muted); }
+        .chat-theme-shell[data-theme="dark"] .chat-mode-icon { background: #203054 !important; }
+        .chat-theme-shell[data-theme="winter"] .chat-mode-icon { background: #47243d !important; }
+        .chat-theme-shell[data-theme="forest"] .chat-mode-icon { background: #173c2d !important; }
+        .chat-theme-shell[data-theme="dark"] .chat-mode-example span,
+        .chat-theme-shell[data-theme="winter"] .chat-mode-example span,
+        .chat-theme-shell[data-theme="forest"] .chat-mode-example span { color: var(--chat-text); }
+        .chat-theme-shell[data-theme="dark"] .chat-mode-icon,
+        .chat-theme-shell[data-theme="dark"] .chat-mode-selected { color: #9deafe; }
+        .chat-theme-shell[data-theme="winter"] .chat-mode-icon,
+        .chat-theme-shell[data-theme="winter"] .chat-mode-selected { color: #fecdd3; }
+        .chat-theme-shell[data-theme="forest"] .chat-mode-icon,
+        .chat-theme-shell[data-theme="forest"] .chat-mode-selected { color: #bbf7d0; }
+        .chat-theme-shell[data-theme="dark"] button[class*="bg-gray-900"]:not(:disabled),
+        .chat-theme-shell[data-theme="winter"] button[class*="bg-gray-900"]:not(:disabled),
+        .chat-theme-shell[data-theme="forest"] button[class*="bg-gray-900"]:not(:disabled) { background-color: #365a9c; color: #fff; }
+        .chat-theme-shell[data-theme="dark"] button[class*="bg-gray-900"]:not(:disabled):hover,
+        .chat-theme-shell[data-theme="winter"] button[class*="bg-gray-900"]:not(:disabled):hover,
+        .chat-theme-shell[data-theme="forest"] button[class*="bg-gray-900"]:not(:disabled):hover { background-color: #456db5; }
+        .chat-theme-shell[data-theme="dark"] .chat-user-bubble,
+        .chat-theme-shell[data-theme="winter"] .chat-user-bubble,
+        .chat-theme-shell[data-theme="forest"] .chat-user-bubble { background: var(--chat-bubble); color: var(--chat-text); }
         .chat-theme-shell [data-chat-ambience] { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+        .chat-theme-shell[data-theme="light"] [data-chat-ambience] { background: radial-gradient(ellipse at 2% 35%, rgba(220,38,38,.08), transparent 38%), radial-gradient(ellipse at 98% 75%, rgba(37,99,235,.09), transparent 40%); }
+        .chat-theme-shell[data-theme="dark"] [data-chat-ambience] { background: radial-gradient(ellipse at 0% 20%, rgba(30,64,175,.28), transparent 42%), radial-gradient(ellipse at 100% 78%, rgba(126,34,206,.26), transparent 40%); animation: auroraShift 20s ease-in-out infinite alternate; }
+        .chat-theme-shell[data-theme="winter"] [data-chat-ambience] { background: radial-gradient(ellipse at 5% 92%, rgba(244,63,94,.25), transparent 42%), radial-gradient(ellipse at 96% 12%, rgba(249,115,22,.2), transparent 40%); animation: sunsetShift 18s ease-in-out infinite alternate; }
+        .chat-theme-shell[data-theme="forest"] [data-chat-ambience] { background: radial-gradient(ellipse at 0% 75%, rgba(5,150,105,.25), transparent 40%), radial-gradient(ellipse at 100% 20%, rgba(132,204,22,.16), transparent 42%); animation: forestShift 24s ease-in-out infinite alternate; }
         .chat-theme-shell [data-chat-ambience]::before,
-        .chat-theme-shell [data-chat-ambience]::after { content: ""; position: absolute; width: 15rem; height: 15rem; border-radius: 9999px; filter: blur(58px); opacity: .18; animation: chatDrift 16s ease-in-out infinite alternate; }
-        .chat-theme-shell [data-chat-ambience]::before { top: 8%; left: max(1rem, calc((100% - 64rem) / 2 - 14rem)); background: #eea9a3; }
-        .chat-theme-shell [data-chat-ambience]::after { right: max(1rem, calc((100% - 64rem) / 2 - 14rem)); bottom: 4%; background: #9bc9f5; animation-delay: -7s; }
-        .chat-theme-shell[data-theme="dark"] [data-chat-ambience]::before { background: #8d4e88; opacity: .2; }
-        .chat-theme-shell[data-theme="dark"] [data-chat-ambience]::after { background: #305f9a; opacity: .22; }
-        .chat-theme-shell[data-theme="winter"] [data-chat-ambience]::before { background: #a4c9f2; opacity: .32; }
-        .chat-theme-shell[data-theme="winter"] [data-chat-ambience]::after { background: #c4b7ee; opacity: .28; }
+        .chat-theme-shell [data-chat-ambience]::after { content: ""; position: absolute; width: 28rem; height: 24rem; border-radius: 9999px; filter: blur(72px); opacity: .2; animation: chatDrift 16s ease-in-out infinite alternate; }
+        .chat-theme-shell [data-chat-ambience]::before { top: -10rem; left: max(-4rem, calc((100% - 64rem) / 2 - 20rem)); background: #ef4444; }
+        .chat-theme-shell [data-chat-ambience]::after { right: max(-4rem, calc((100% - 64rem) / 2 - 20rem)); bottom: -12rem; background: #3b82f6; animation-delay: -7s; }
+        .chat-theme-shell[data-theme="dark"] [data-chat-ambience]::before { background: #22d3ee; opacity: .32; }
+        .chat-theme-shell[data-theme="dark"] [data-chat-ambience]::after { background: #a855f7; opacity: .3; }
+        .chat-theme-shell[data-theme="winter"] [data-chat-ambience]::before { background: #fb7185; opacity: .34; }
+        .chat-theme-shell[data-theme="winter"] [data-chat-ambience]::after { background: #fb923c; opacity: .28; }
+        .chat-theme-shell[data-theme="forest"] [data-chat-ambience]::before { background: #34d399; opacity: .3; }
+        .chat-theme-shell[data-theme="forest"] [data-chat-ambience]::after { background: #a3e635; opacity: .22; }
+        .chat-theme-shell[data-theme="dark"] [data-chat-ambience]::before { width: 38rem; height: 29rem; }
+        .chat-theme-shell[data-theme="dark"] [data-chat-ambience]::after { width: 34rem; height: 27rem; }
+        .chat-theme-shell[data-theme="winter"] [data-chat-ambience]::before,
+        .chat-theme-shell[data-theme="winter"] [data-chat-ambience]::after { width: 32rem; height: 26rem; }
+        .chat-theme-shell[data-theme="forest"] [data-chat-ambience]::before,
+        .chat-theme-shell[data-theme="forest"] [data-chat-ambience]::after { width: 30rem; height: 28rem; }
+        .chat-theme-shell[data-theme="dark"] [data-chat-ambience]::before,
+        .chat-theme-shell[data-theme="dark"] [data-chat-ambience]::after { mix-blend-mode: screen; }
+        .chat-theme-shell[data-theme="dark"] [data-chat-ambience] { background-image: linear-gradient(rgba(115,145,220,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(115,145,220,.035) 1px, transparent 1px), radial-gradient(ellipse at 0% 20%, rgba(30,64,175,.28), transparent 42%), radial-gradient(ellipse at 100% 78%, rgba(126,34,206,.26), transparent 40%); background-size: 44px 44px, 44px 44px, auto, auto; }
+        @keyframes auroraShift { from { background-position: 0% 45%; } to { background-position: 100% 55%; } }
+        @keyframes sunsetShift { from { background-position: 0% 80%; } to { background-position: 100% 20%; } }
+        @keyframes forestShift { from { background-position: 0% 30%; } to { background-position: 100% 70%; } }
         @keyframes chatDrift { from { transform: translate3d(0, -8px, 0) scale(.94); } to { transform: translate3d(0, 14px, 0) scale(1.06); } }
-        @media (max-width: 767px) { .chat-theme-shell [data-chat-ambience] { display: none; } }
+        @media (max-width: 767px) { .chat-theme-shell [data-chat-ambience]::before, .chat-theme-shell [data-chat-ambience]::after { opacity: .14 !important; } }
         @media (prefers-reduced-motion: reduce) { .chat-theme-shell [data-chat-ambience]::before, .chat-theme-shell [data-chat-ambience]::after { animation: none; } }
       `}</style>
       <div ref={chatHistoryRef} className="relative min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6">
@@ -1167,7 +1286,7 @@ const UnifiedChatbot = ({
         )}
         <div className="relative z-10 mx-auto max-w-3xl space-y-7">
           {messages.map((message) => (
-            <ChatMessageRow key={message.id} message={message} />
+            <ChatMessageRow key={message.id} message={message} onShowSources={toggleSourcePopup} />
           ))}
         </div>
         {isLoading && (
@@ -1246,6 +1365,28 @@ const UnifiedChatbot = ({
       </div>
       </main>
 
+      <aside className="hidden w-72 shrink-0 flex-col border-l border-gray-200 bg-[#fbfbfa] xl:flex">
+        <div className="border-b border-gray-200 px-4 py-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-red-700">Trợ giảng AI</p>
+          <h2 className="mt-1 text-base font-semibold text-gray-900">Chọn cách học</h2>
+          <p className="mt-1 text-xs leading-5 text-gray-500">Mỗi chế độ phù hợp với một mục tiêu khác nhau.</p>
+        </div>
+        <div className="space-y-3 overflow-y-auto p-3">{CHAT_MODE_GUIDE.map(({ id, title, description, example, Icon }) => <button
+          key={id}
+          type="button"
+          data-chat-mode-card
+          data-active={selectedMode === id ? "true" : "false"}
+          onClick={() => changeChatMode(id)}
+          className={`w-full rounded-xl border p-3 text-left transition ${selectedMode === id ? "border-red-300 bg-red-50 shadow-sm" : "border-gray-200 bg-white hover:border-gray-300 hover:shadow-sm"}`}
+          aria-pressed={selectedMode === id}
+        >
+          <span className="flex items-center gap-2 text-sm font-semibold text-gray-900"><span className="chat-mode-icon inline-flex h-8 w-8 items-center justify-center rounded-lg bg-red-50 text-red-700"><Icon size={17} /></span><span className="min-w-0 flex-1">{title}</span>{selectedMode === id && <Check size={15} className="chat-mode-selected text-red-700" />}</span>
+          <span className="chat-mode-description mt-2 block text-xs leading-5 text-gray-600">{description}</span>
+          <span className="chat-mode-example mt-2 block rounded-lg bg-gray-50 px-2.5 py-2 text-[11px] leading-4 text-gray-500">Ví dụ<br /><span className="text-gray-700">“{example}”</span></span>
+        </button>)}</div>
+        <div className="mt-auto border-t border-gray-200 px-4 py-3 text-[11px] leading-5 text-gray-500">Bạn có thể đổi chế độ trước khi gửi câu hỏi.</div>
+      </aside>
+
       {isQuizOpen && (
         <QuizPopup
           isOpen={isQuizOpen}
@@ -1253,7 +1394,7 @@ const UnifiedChatbot = ({
           apiUrl={apiUrl}
           orderedPracticeScope={orderedPracticeScope}
           answerDisplayMode={answerDisplayMode}
-          onExplanationRequest={handleExplanationRequest}
+          onRequestExplanation={handleExplanationRequest}
         />
       )}
 

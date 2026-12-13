@@ -160,6 +160,8 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
 
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState({});
+  const [revealedAnswers, setRevealedAnswers] = useState({});
+  const [isReviewRound, setIsReviewRound] = useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -181,6 +183,8 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
   useEffect(() => {
     setQuestions([]);
     setAnswers({});
+    setRevealedAnswers({});
+    setIsReviewRound(false);
     setCurrentQuestionIndex(0);
     setIsSubmitted(false);
     setWrongIndexes([]);
@@ -225,7 +229,8 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
 
           return {
             question: q.question,
-            answers: answers
+            answers: answers,
+            explanation: q.explanation || "",
           };
         });
 
@@ -273,6 +278,12 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
 
   const handleOptionChange = (index, option) => {
     setAnswers((previous) => ({ ...previous, [index]: option }));
+    setRevealedAnswers((previous) => {
+      if (!previous[index]) return previous;
+      const next = { ...previous };
+      delete next[index];
+      return next;
+    });
   };
 
   const getScore = () => {
@@ -294,8 +305,8 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
       toast.error('Không có câu hỏi để nộp bài.');
       return;
     }
-    if (batchInfo?.enabled && Object.keys(answers).length < questions.length) {
-      toast.error('Hãy trả lời đủ câu hỏi trong lượt này để mở lượt tiếp theo.');
+    if (questions.some((_, index) => !answers[index])) {
+      toast.error('Hãy trả lời đủ câu hỏi trước khi nộp bài.');
       return;
     }
 
@@ -309,6 +320,12 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
     }, []);
 
     setWrongIndexes(wrongs);
+
+    // A wrong-answer review is practice only; do not count it as another bank attempt.
+    if (isReviewRound) {
+      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 300);
+      return;
+    }
 
     // Save quiz history to backend
     const score = getScore();
@@ -373,8 +390,39 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
     }, 300);
   };
 
+  const handleSequentialAction = () => {
+    const currentChoice = answers[currentQuestionIndex];
+    if (!currentChoice) return;
+    if (!revealedAnswers[currentQuestionIndex]) {
+      setRevealedAnswers((previous) => ({ ...previous, [currentQuestionIndex]: true }));
+      return;
+    }
+    if (currentQuestionIndex < questions.length - 1) {
+      setCurrentQuestionIndex((index) => index + 1);
+      return;
+    }
+    handleSubmit();
+  };
+
+  const handleReviewWrong = () => {
+    const missedQuestions = wrongIndexes.map((index) => questions[index]).filter(Boolean);
+    if (!missedQuestions.length) return;
+    setQuestions(missedQuestions);
+    setAnswers({});
+    setRevealedAnswers({});
+    setCurrentQuestionIndex(0);
+    setIsSubmitted(false);
+    setIsReviewRound(true);
+    setWrongIndexes([]);
+    setCurrentWrongIndex(0);
+    setShowVideoPanel(false);
+    setShowVideo(false);
+  };
+
   const handleNextBatch = () => {
     setAnswers({});
+    setRevealedAnswers({});
+    setIsReviewRound(false);
     setIsSubmitted(false);
     setWrongIndexes([]);
     setCurrentWrongIndex(0);
@@ -407,7 +455,10 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
 
   const handleRetry = () => {
     setAnswers({});
+    setRevealedAnswers({});
+    setCurrentQuestionIndex(0);
     setIsSubmitted(false);
+    setIsReviewRound(false);
     setWrongIndexes([]);
     setCurrentWrongIndex(0);
     setShowVideoPanel(false);
@@ -438,7 +489,7 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
     };
 
     onClose();
-    onRequestExplanation(explanation);
+    onRequestExplanation?.(explanation);
   };
 
   const handleShowVideo = () => {
@@ -483,10 +534,10 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
           </div>
         ) : (
           <>
-          {batchInfo?.enabled && <p className="mb-4 text-center text-sm font-medium text-gray-600">
+          {batchInfo?.enabled && !isReviewRound && <p className="mb-4 text-center text-sm font-medium text-gray-600">
             Lượt {batchInfo.batch_number} · Câu {batchInfo.start_question}–{batchInfo.end_question} / {batchInfo.total_questions}
           </p>}
-          {(answerDisplayMode === 'sequential' ? [currentQuestionIndex] : questions.map((_, index) => index)).map((idx) => {
+          {(answerDisplayMode === 'sequential' && !isSubmitted ? [currentQuestionIndex] : questions.map((_, index) => index)).map((idx) => {
             const q = questions[idx];
             // Safety check: ensure answers exists and is an array
             if (!q.answers || !Array.isArray(q.answers)) {
@@ -496,7 +547,7 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
             const correct = q.answers.find(a => a.isCorrectAnswer === "true");
             const userChoice = answers[idx];
             const correctLetter = correct?.answer.charAt(0);
-            const isWrong = isSubmitted && answers[idx] !== correctLetter;
+            const answerRevealed = isSubmitted || Boolean(revealedAnswers[idx]);
 
             return (
               <div key={idx} ref={el => quizRefs.current[idx] = el} className="mb-6 p-4 border rounded">
@@ -505,7 +556,7 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
                   const choice = ans.answer.charAt(0);
                   let colorClass = "border-gray-300";
 
-                  if (isSubmitted) {
+                  if (answerRevealed) {
                     if (choice === correctLetter) colorClass = "bg-green-100 border-green-500 font-bold";
                     else if (choice === userChoice && choice !== correctLetter) colorClass = "bg-red-100 border-red-500";
                   }
@@ -519,7 +570,7 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
                         type="radio"
                         name={`question-${idx}`}
                         value={choice}
-                        disabled={isSubmitted}
+                        disabled={answerRevealed}
                         checked={userChoice === choice}
                         onChange={() => handleOptionChange(idx, choice)}
                         className="mr-2"
@@ -529,25 +580,25 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
                   );
                 })}
 
-                {isSubmitted && (
+                {answerRevealed && (
                   <div className="mt-2">
                     <p className={`text-sm ${userChoice === correctLetter ? 'text-green-600' : 'text-red-600'}`}>
                       {userChoice === correctLetter
                         ? '✅ Đáp án đúng!'
                         : `❌ Sai rồi! Đáp án đúng là: ${correct?.answer}`}
                     </p>
-                    {/* <button
+                    {q.explanation && <p className="mt-2 rounded-lg bg-blue-50 p-3 text-sm leading-6 text-blue-900">{q.explanation}</p>}
+                    {!q.explanation && onRequestExplanation && <button
+                      type="button"
                       onClick={() => handleViewExplanation(idx)}
-                      className="mt-2 inline-block px-3 py-1 bg-blue-100 text-blue-800 rounded hover:bg-blue-200 transition text-sm"
-                    >
-                      🧠 Xem giải thích
-                    </button> */}
+                      className="mt-2 inline-flex min-h-9 items-center rounded-lg bg-blue-50 px-3 text-sm font-medium text-blue-800 hover:bg-blue-100"
+                    >Giải thích cùng trợ giảng</button>}
                   </div>
                 )}
               </div>
             );
           })}
-          {answerDisplayMode === 'sequential' && questions.length > 1 && !isSubmitted && (
+          {answerDisplayMode === 'sequential' && !isSubmitted && (
             <div className="mb-4 flex items-center justify-between gap-3">
               <button
                 type="button"
@@ -555,13 +606,13 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
                 disabled={currentQuestionIndex === 0}
                 className="min-h-11 rounded-md border border-gray-300 px-4 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
               >Câu trước</button>
-              <span className="text-sm font-medium text-gray-600">Câu {currentQuestionIndex + 1} / {questions.length}</span>
               <button
                 type="button"
-                onClick={() => setCurrentQuestionIndex((index) => Math.min(questions.length - 1, index + 1))}
-                disabled={currentQuestionIndex === questions.length - 1}
-                className="min-h-11 rounded-md border border-gray-300 px-4 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
-              >Câu tiếp</button>
+                onClick={handleSequentialAction}
+                disabled={!answers[currentQuestionIndex]}
+                className="min-h-11 rounded-md bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >{!revealedAnswers[currentQuestionIndex] ? "Kiểm tra đáp án" : currentQuestionIndex < questions.length - 1 ? "Câu tiếp" : "Hoàn tất lượt ôn"}</button>
+              <span className="order-first text-sm font-medium text-gray-600 sm:order-none">Câu {currentQuestionIndex + 1} / {questions.length}</span>
             </div>
           )}
           </>
@@ -576,7 +627,7 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
               Đóng
             </button>
           ) : !isSubmitted ? (
-            <>
+            answerDisplayMode === 'sequential' ? null : <>
               {batchInfo?.enabled && <span className="text-sm text-gray-600">Đã trả lời {Object.keys(answers).length}/{questions.length} câu</span>}
               <button
                 onClick={handleSubmit}
@@ -589,13 +640,16 @@ const QuizPopup = ({ isOpen, onClose, apiUrl, orderedPracticeScope, answerDispla
           ) : (
             <>
               <p className="text-center font-bold">
-                ✅ Đúng {getScore()} / {questions.length} câu
+                {isReviewRound ? "🔁 Ôn tập: " : ""}✅ Đúng {getScore()} / {questions.length} câu
               </p>
-              {batchInfo?.enabled && canContinueBatch && <button onClick={handleNextBatch} className="bg-blue-600 text-white px-5 py-2 rounded hover:bg-blue-700">
+              {wrongIndexes.length > 0 && <button type="button" onClick={handleReviewWrong} className="rounded-lg bg-amber-100 px-4 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-200">
+                Ôn lại {wrongIndexes.length} câu sai
+              </button>}
+              {batchInfo?.enabled && !isReviewRound && canContinueBatch && <button onClick={handleNextBatch} className="bg-blue-600 text-white px-5 py-2 rounded hover:bg-blue-700">
                 Làm tiếp câu {batchInfo.completed_questions + 1}–{Math.min(batchInfo.completed_questions + (batchInfo.batch_size || 20), batchInfo.total_questions)}
               </button>}
-              {batchInfo?.enabled && bankComplete && <p className="text-center font-semibold text-green-700">Bạn đã hoàn thành toàn bộ ngân hàng câu hỏi.</p>}
-              {!batchInfo?.enabled && <button
+              {batchInfo?.enabled && !isReviewRound && bankComplete && <p className="text-center font-semibold text-green-700">Bạn đã hoàn thành toàn bộ ngân hàng câu hỏi.</p>}
+              {(!batchInfo?.enabled || isReviewRound) && <button
                 onClick={handleRetry}
                 className="bg-yellow-500 text-white px-5 py-2 rounded hover:bg-yellow-600"
               >
