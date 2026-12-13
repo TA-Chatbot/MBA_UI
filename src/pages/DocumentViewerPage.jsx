@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { downloadDocument, fetchDocumentBlob, fetchDocumentMetadata } from "../services/documentApi";
+import DocumentMindmap from "../components/DocumentMindmap";
 import "./DocumentViewerPage.css";
 
 export default function DocumentViewerPage() {
@@ -15,6 +16,7 @@ export default function DocumentViewerPage() {
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
+  const [mindmapOpen, setMindmapOpen] = useState(false);
   const displayName = metadata?.original_filename || metadata?.filename;
 
   const page = useMemo(() => {
@@ -119,6 +121,7 @@ export default function DocumentViewerPage() {
         </div>
 
         <div className="document-viewer-actions">
+          <button type="button" onClick={() => setMindmapOpen(true)} disabled={!metadata?.workspace_id}>Bản đồ tư duy</button>
           <button type="button" onClick={handleDownload} disabled={!metadata || downloading}>
             {downloading ? "Đang tải…" : "Tải xuống"}
           </button>
@@ -148,6 +151,9 @@ export default function DocumentViewerPage() {
           />
         )}
       </section>
+      {mindmapOpen && (
+        <DocumentMindmap documentId={documentId} workspaceId={metadata.workspace_id} name={displayName} onClose={() => setMindmapOpen(false)} />
+      )}
     </main>
   );
 }
