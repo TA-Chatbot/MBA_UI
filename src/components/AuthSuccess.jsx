@@ -1,9 +1,9 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { resolveApiBaseUrl, resolveBaseUrl } from "../config/runtimeConfig";
+import { resolveApiBaseUrl } from "../config/runtimeConfig";
+import { SSO_REDIRECT_URI, takePkceSession } from "../utils/ssoPkce";
 
 const API_BASE_URL = resolveApiBaseUrl();
-const BASE_URL = resolveBaseUrl();
 const AuthSuccess = () => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -15,9 +15,9 @@ const AuthSuccess = () => {
 
   const params = new URLSearchParams(location.search);
   const code = params.get("code");
+  const state = params.get("state");
   const providerError = params.get("error");
   const providerErrorDescription = params.get("error_description");
-  const redirect_uri = `${BASE_URL}/mini/access-auth`
 
   useEffect(() => {
     // React.StrictMode invokes effects twice in development. An OAuth
@@ -28,6 +28,8 @@ const AuthSuccess = () => {
     exchangeStartedRef.current = true;
 
     const handleAuth = async () => {
+      const pkce = takePkceSession();
+
       if (providerError) {
         setErrorMessage(
           providerErrorDescription || "Đăng nhập SSO đã bị huỷ hoặc từ chối."
@@ -43,6 +45,15 @@ const AuthSuccess = () => {
         return;
       }
 
+      if (!pkce.verifier || !state || state !== pkce.state) {
+        setErrorMessage(
+          "Phiên đăng nhập SSO không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại."
+        );
+        setLoading(false);
+        console.error("Invalid SSO state or missing PKCE verifier");
+        return;
+      }
+
       try {
         const appTokenResponse = await fetch(
           `${API_BASE_URL}/auth_mini/generate/access-token/sso`,
@@ -53,7 +64,8 @@ const AuthSuccess = () => {
             },
             body: JSON.stringify({
               code: code,
-              redirect_uri: redirect_uri,
+              redirect_uri: SSO_REDIRECT_URI,
+              code_verifier: pkce.verifier,
             }),
           }
         );
@@ -102,7 +114,7 @@ const AuthSuccess = () => {
     };
 
     handleAuth();
-  }, [code, navigate, providerError, providerErrorDescription, redirect_uri]);
+  }, [code, state, navigate, providerError, providerErrorDescription]);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center">

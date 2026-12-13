@@ -155,7 +155,7 @@ export default function useAmiDebate() {
       timestamp: new Date().toISOString(),
     }]);
 
-    // Countdown starts on user's first message (not here)
+    startCountdown(initSeconds);
 
     // Ami asks the opening question
     setIsSending(true);
@@ -189,6 +189,7 @@ export default function useAmiDebate() {
           ? { ...msg, content: "Chưa khởi tạo được phiên thử thách. Bạn thử lại sau nhé.", pending: false }
           : msg
       ));
+      if (countdownRef.current) { clearInterval(countdownRef.current); countdownRef.current = null; }
       setDebateActive(false);
       setTimeLeft(null);
     }
@@ -199,7 +200,7 @@ export default function useAmiDebate() {
     newConversation, openFeature, setMessages,
     currentSessionId, setCurrentSessionId,
     setDebateResult, setTimeOption,
-    setIsSending, model,
+    setIsSending, model, startCountdown,
   ]);
 
   const submitDebateAnswer = useCallback(async (content) => {
@@ -239,12 +240,6 @@ export default function useAmiDebate() {
     ]);
 
     userHistoryRef.current.push({ answer: content, turn: answeredTurn });
-
-    // Start countdown on first answer for timed modes
-    if (answeredTurn === 1) {
-      const secs = DEBATE_TIME_OPTIONS[timeOptionRef.current]?.seconds || 0;
-      startCountdown(secs);
-    }
 
     try {
       const data = await sendModuleTurn(debateSessionIdRef.current, {
@@ -294,7 +289,7 @@ export default function useAmiDebate() {
     setIsSending(false);
   }, [
     debateActive, debateTurn,
-    setMessages, setIsSending, model, setDebateTurn, startCountdown,
+    setMessages, setIsSending, model, setDebateTurn,
   ]);
 
   const finishDebate = useCallback(() => runEvaluateRef.current?.(), []);

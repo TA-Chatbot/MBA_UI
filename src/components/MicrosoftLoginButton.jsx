@@ -1,17 +1,17 @@
 import React from "react";
-import { resolveBaseUrl } from "../config/runtimeConfig";
+import { buildSsoLoginUrl } from "../utils/ssoPkce";
 
-const API_CONNECT_SSO = import.meta.env.VITE_API_CONNECT_SSO
-const BASE_URL = resolveBaseUrl();
 const MicrosoftLoginButton = () => {
-  const redirect_uri = `${BASE_URL}/mini/access-auth`
-
-  const loginUrl = `${API_CONNECT_SSO}/?client_id=ptit-connect&response_type=code&redirect_uri=${redirect_uri}&scope=openid%20profile%20email&state=abc123xyz`
+  // URL đăng nhập phải dựng lúc bấm: mỗi lần cần code_verifier và state mới.
+  const handleLogin = async () => {
+    window.location.href = await buildSsoLoginUrl();
+  };
 
   return (
     <div className="mt-6">
-      <a
-        href={loginUrl}
+      <button
+        type="button"
+        onClick={handleLogin}
         className="flex items-center justify-center gap-3 w-full px-4 py-3 border border-red-600 text-red-600 font-medium rounded-lg transition-colors shadow-md"
       >
         <img
@@ -20,7 +20,7 @@ const MicrosoftLoginButton = () => {
           className="w-5 h-5"
         />
         Đăng nhập bằng Email PTIT
-      </a>
+      </button>
     </div>
   );
 };

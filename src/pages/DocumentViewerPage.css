@@ -1,0 +1,114 @@
+.document-viewer-page {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  background: #111827;
+}
+
+.document-viewer-toolbar {
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #334155;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.2);
+}
+
+.document-viewer-title {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.document-viewer-title strong {
+  overflow: hidden;
+  color: #0f172a;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.document-viewer-title span {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.document-viewer-pagination,
+.document-viewer-actions,
+.document-viewer-pagination label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.document-viewer-pagination input {
+  width: 58px;
+  padding: 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  text-align: center;
+}
+
+.document-viewer-toolbar button,
+.document-viewer-state button {
+  padding: 7px 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #1e3a8a;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.document-viewer-toolbar button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.document-viewer-actions {
+  justify-self: end;
+}
+
+.document-viewer-content {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.document-viewer-frame {
+  width: 100%;
+  min-height: calc(100vh - 64px);
+  border: 0;
+  background: #e2e8f0;
+}
+
+.document-viewer-state {
+  align-self: center;
+  max-width: 520px;
+  padding: 28px;
+  border-radius: 14px;
+  background: #fff;
+  color: #334155;
+  text-align: center;
+}
+
+.document-viewer-state--error {
+  color: #b91c1c;
+}
+
+@media (max-width: 720px) {
+  .document-viewer-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .document-viewer-pagination {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+  }
+}

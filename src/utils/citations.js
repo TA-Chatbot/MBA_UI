@@ -22,3 +22,20 @@ export function linkifyInlineCitations(markdown, sources) {
     })
     .join("");
 }
+
+// Text read aloud: citations and the trailing source list are noise.
+const SOURCE_SECTION_PATTERN = /(?:^|\n)\s*(?:#{1,6}\s*)?(?:ngu[oồ]n tham kh[aả]o|ngu[oồ]n t[aà]i li[eệ]u|t[aà]i li[eệ]u tham kh[aả]o|nguon tham khao|nguon tai lieu|tai lieu tham khao|sources?|references?)\s*:?\s*[\s\S]*$/iu;
+
+export function preprocessTextForTTS(text) {
+  return String(text || "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!\[[^\]]*]\([^)]*\)/g, " ")
+    .replace(/\[\d{1,4}]\(#source-\d+\)/g, " ")
+    .replace(/\[([^\]]+)]\(#source-\d+\)/g, "$1")
+    .replace(/\[([^\]]+)]\((?:https?:\/\/|\/)[^)]*\)/g, "$1")
+    .replace(SOURCE_SECTION_PATTERN, " ")
+    .replace(CITATION_PATTERN, " ")
+    .replace(/\s+/g, " ")
+    .replace(/\s+([.,!?;:])/g, "$1")
+    .trim();
+}

@@ -9,6 +9,7 @@ import { API_ENDPOINTS } from "./config/api";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 
+import RoleRoute from "./components/RoleRoute";
 const ChatBot = lazy(() => import("./components/ChatBot"));
 const SignupPage = lazy(() => import("./pages/SignupPage"));
 const Profile = lazy(() => import("./pages/Profile"));
@@ -36,6 +37,19 @@ const AdminTickets = lazy(() => import("./pages/AdminTickets"));
 const AdminRatings = lazy(() => import("./pages/AdminRatings"));
 const AdminPerformance = lazy(() => import("./pages/AdminPerformance"));
 const AdminStudentAssignments = lazy(() => import("./pages/AdminStudentAssignments"));
+const DiscussionGeneratorPage = lazy(() => import("./pages/DiscussionGeneratorPage"));
+const DocumentViewerPage = lazy(() => import("./pages/DocumentViewerPage"));
+const TeachingScenarioPage = lazy(() => import("./pages/TeachingScenarioPage"));
+const ArgumentReviewPage = lazy(() => import("./pages/ArgumentReviewPage"));
+const RubricEvaluationPage = lazy(() => import("./pages/RubricEvaluationPage"));
+const RemainingAgentToolsPage = lazy(() => import("./pages/RemainingAgentToolsPage"));
+const SeminarPage = lazy(() => import("./pages/SeminarPage"));
+const AgentCreatorPage = lazy(() => import("./pages/AgentCreatorPage"));
+const TeacherDebateGradingPage = lazy(() => import("./pages/TeacherDebateGradingPage"));
+const LessonDesignerPage = lazy(() => import("./pages/LessonDesignerPage"));
+const LessonPackagesPage = lazy(() => import("./pages/LessonPackagesPage"));
+const TeacherActivitiesPage = lazy(() => import("./pages/TeacherActivitiesPage"));
+const LearningActivitiesPage = lazy(() => import("./pages/LearningActivitiesPage"));
 
 const LoadingFallback = () => (
   <div className="min-h-screen bg-gradient-to-br from-red-100 to-pink-100 flex items-center justify-center">
@@ -98,6 +112,22 @@ function App() {
             <Route path="/admin/tickets" element={<AdminRoute><AdminTickets /></AdminRoute>} />
             <Route path="/admin/performance" element={<AdminRoute><AdminPerformance /></AdminRoute>} />
             <Route path="/admin/student-assignments" element={<AdminRoute><AdminStudentAssignments /></AdminRoute>} />
+            <Route path="/document-viewer/:documentId" element={<PrivateRoute><DocumentViewerPage /></PrivateRoute>} />
+            <Route path="/seminar" element={<PrivateRoute><SeminarPage /></PrivateRoute>} />
+            <Route path="/admin/agents" element={<RoleRoute roles={["admin"]}><AgentCreatorPage /></RoleRoute>} />
+            <Route path="/teacher/scenario" element={<RoleRoute roles={["teacher", "admin"]}><TeachingScenarioPage /></RoleRoute>} />
+            <Route path="/teacher/argument-review" element={<RoleRoute roles={["teacher", "admin"]}><ArgumentReviewPage /></RoleRoute>} />
+            <Route path="/teacher/rubric-evaluation" element={<RoleRoute roles={["teacher", "admin"]}><RubricEvaluationPage /></RoleRoute>} />
+            <Route path="/teacher/interactive-case" element={<RoleRoute roles={["teacher", "admin"]}><RemainingAgentToolsPage moduleKey="interactive_case_generator" /></RoleRoute>} />
+            <Route path="/teacher/mindmap" element={<RoleRoute roles={["teacher", "admin"]}><RemainingAgentToolsPage moduleKey="mindmap_generator" /></RoleRoute>} />
+            <Route path="/teacher/minigame" element={<RoleRoute roles={["teacher", "admin"]}><RemainingAgentToolsPage moduleKey="minigame_generator" /></RoleRoute>} />
+            <Route path="/teacher/evidence-audit" element={<RoleRoute roles={["teacher", "admin"]}><RemainingAgentToolsPage moduleKey="evidence_audit" /></RoleRoute>} />
+            <Route path="/teacher/debate" element={<RoleRoute roles={["teacher", "admin"]}><TeacherDebateGradingPage /></RoleRoute>} />
+            <Route path="/activities" element={<PrivateRoute><LearningActivitiesPage /></PrivateRoute>} />
+            <Route path="/teacher/activities" element={<RoleRoute roles={["teacher", "admin"]}><TeacherActivitiesPage /></RoleRoute>} />
+            <Route path="/teacher/lesson-designer" element={<RoleRoute roles={["teacher", "admin"]}><LessonDesignerPage /></RoleRoute>} />
+            <Route path="/teacher/lessons" element={<RoleRoute roles={["teacher", "admin"]}><LessonPackagesPage /></RoleRoute>} />
+            <Route path="/teacher/discussion" element={<RoleRoute roles={["teacher", "admin"]}><DiscussionGeneratorPage /></RoleRoute>} />
             <Route path="/access-auth" element={<AuthSuccess />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

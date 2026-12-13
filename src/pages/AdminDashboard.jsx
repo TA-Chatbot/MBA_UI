@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import { API_ENDPOINTS } from '../config/api';
+import { setChatbotVisibility } from '../utils/chatbotVisibility';
 import {
   FaRobot,
   FaPlus,
@@ -226,6 +227,23 @@ const AdminDashboard = () => {
       fetchChatbots();
       closeModal();
     } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  // Ẩn/hiện chatbot: đổi ngay trên giao diện, trả lại trạng thái cũ nếu server từ chối.
+  const handleToggleVisibility = async (chatbot) => {
+    const nextActive = chatbot.is_active === false;
+    const apply = (value) => setChatbots((current) => current.map((item) => (
+      item.id === chatbot.id ? { ...item, is_active: value } : item
+    )));
+    apply(nextActive);
+    setError('');
+    try {
+      await setChatbotVisibility(chatbot.id, nextActive);
+      setSuccess(`Đã ${nextActive ? 'hiện' : 'ẩn'} chatbot "${chatbot.name}".`);
+    } catch (err) {
+      apply(!nextActive);
       setError(err.message);
     }
   };
@@ -506,6 +524,7 @@ const AdminDashboard = () => {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tên</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Mã môn</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Prompt</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Trạng thái</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Thao tác</th>
                 </tr>
               </thead>
@@ -538,6 +557,30 @@ const AdminDashboard = () => {
                     <td className="px-6 py-4 text-sm text-gray-900 max-w-xs">
                       <div className="truncate" title={chatbot.prompt}>
                         {chatbot.prompt ? chatbot.prompt.substring(0, 80) + (chatbot.prompt.length > 80 ? '...' : '') : 'Chưa có prompt'}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      <div className="flex items-center">
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={chatbot.is_active !== false}
+                          aria-label={`Hiển thị chatbot ${chatbot.name} cho sinh viên và giảng viên`}
+                          onClick={() => handleToggleVisibility(chatbot)}
+                          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                            chatbot.is_active !== false ? 'bg-green-500' : 'bg-gray-200'
+                          }`}
+                          title={chatbot.is_active !== false ? 'Đang hiện - bấm để ẩn' : 'Đang ẩn - bấm để hiện'}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                              chatbot.is_active !== false ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                        <span className={`ml-2 text-xs font-semibold ${chatbot.is_active !== false ? 'text-green-600' : 'text-gray-400'}`}>
+                          {chatbot.is_active !== false ? 'Đang hiện' : 'Đang ẩn'}
+                        </span>
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">

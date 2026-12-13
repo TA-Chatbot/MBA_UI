@@ -195,6 +195,20 @@ const Navbar = () => {
                   />
                   Học cùng Ami
                 </a>
+                <a
+                  href="/mini/seminar"
+                  className="text-gray-700 hover:text-pink-600 hover:bg-pink-50 transition-all duration-200 flex items-center px-2 py-2 rounded-lg font-medium"
+                  style={{ whiteSpace: 'nowrap' }}
+                >
+                  <FaRobot className="mr-1 text-sm" /> Ami Seminar
+                </a>
+                <a
+                  href="/mini/activities"
+                  className="text-gray-700 hover:text-pink-600 hover:bg-pink-50 transition-all duration-200 flex items-center px-2 py-2 rounded-lg font-medium"
+                  style={{ whiteSpace: 'nowrap' }}
+                >
+                  <FaRobot className="mr-1 text-sm" /> Hoạt động
+                </a>
                 {!isAdmin && (
                   <a
                     href="/mini/tickets"
@@ -276,6 +290,13 @@ const Navbar = () => {
                             onClick={() => setIsAdminDropdownOpen(false)}
                           >
                             <FaCalendarAlt className="mr-2 text-sm inline" /> Quản lý Kỳ học
+                          </a>
+                          <a
+                            href="/mini/admin/agents"
+                            className="block px-4 py-2 text-sm text-gray-700 hover:bg-red-50 hover:text-red-600 transition-all duration-200"
+                            onClick={() => setIsAdminDropdownOpen(false)}
+                          >
+                            <FaRobot className="mr-2 text-sm inline" /> Quản lý tác tử Ami
                           </a>
                           <a
                             href="/mini/teacher-analytics?tab=quality"
@@ -374,12 +395,6 @@ const Navbar = () => {
                   className="text-gray-700 hover:text-red-600 transition-all duration-200 font-medium px-3 py-2 rounded-lg hover:bg-gray-50"
                 >
                   Đăng nhập
-                </a>
-                <a
-                  href="/mini/signup"
-                  className="bg-red-600 hover:bg-red-700 text-white font-medium px-3 py-2 rounded-lg transition-all duration-200 transform hover:scale-105 shadow-sm hover:shadow-md"
-                >
-                  Đăng ký
                 </a>
               </>
             ) : (
@@ -494,6 +509,22 @@ const Navbar = () => {
                         />
                         Học bài cùng Ami
                       </a>
+                      <a
+                        href="/mini/seminar"
+                        className="flex items-center px-4 py-3 text-gray-700 hover:bg-pink-50 hover:text-pink-600 rounded-lg transition-all duration-200"
+                        onClick={() => setIsMenuOpen(false)}
+                      >
+                        <FaRobot className="mr-3 text-sm" />
+                        Ami Seminar
+                      </a>
+                      <a
+                        href="/mini/activities"
+                        className="flex items-center px-4 py-3 text-gray-700 hover:bg-pink-50 hover:text-pink-600 rounded-lg transition-all duration-200"
+                        onClick={() => setIsMenuOpen(false)}
+                      >
+                        <FaRobot className="mr-3 text-sm" />
+                        Hoạt động
+                      </a>
 
                       {/* Show "Hỗ trợ" for non-admin users only (admins have "Quản lý Hỗ trợ" in dropdown) */}
                       {!isAdmin && (
@@ -588,6 +619,14 @@ const Navbar = () => {
                           >
                             <FaCalendarAlt className="mr-3 text-sm" />
                             Quản lý Kỳ học
+                          </a>
+                          <a
+                            href="/mini/admin/agents"
+                            className="flex items-center px-4 py-3 text-gray-700 hover:bg-red-50 hover:text-red-600 rounded-lg transition-all duration-200"
+                            onClick={() => setIsMenuOpen(false)}
+                          >
+                            <FaRobot className="mr-3 text-sm" />
+                            Quản lý tác tử Ami
                           </a>
                           <a
                             href="/mini/teacher-analytics?tab=quality"
@@ -703,13 +742,6 @@ const Navbar = () => {
                       onClick={() => setIsMenuOpen(false)}
                     >
                       Đăng nhập
-                    </a>
-                    <a
-                      href="/mini/signup"
-                      className="block text-center px-4 py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-all duration-200 font-medium"
-                      onClick={() => setIsMenuOpen(false)}
-                    >
-                      Đăng ký
                     </a>
                   </div>
                 ) : (

@@ -38,7 +38,7 @@ export async function downloadDocument(documentId, fallbackFilename = "document"
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = objectUrl;
-  anchor.download = metadata.filename || fallbackFilename;
+  anchor.download = metadata.original_filename || metadata.filename || fallbackFilename;
   anchor.rel = "noopener";
   document.body.appendChild(anchor);
   anchor.click();

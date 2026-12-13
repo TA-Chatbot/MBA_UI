@@ -159,15 +159,6 @@ const Login = () => {
                                 </form>
 
                                 <MicrosoftLoginButton />
-
-                                <div className="mt-6 text-center">
-                                    <p className="text-gray-600">
-                                        Chưa có tài khoản?{' '}
-                                                                <a href="/mini/signup" className="text-red-600 hover:text-red-700 font-medium">
-                            Đăng ký ngay
-                        </a>
-                                    </p>
-                                </div>
                             </div>
 
                             {/* Right Panel - Branding */}

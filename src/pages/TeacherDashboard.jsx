@@ -15,7 +15,7 @@ import {
   FaEdit,
   FaComments,
   FaClipboardList,
-  FaChartPie
+  FaChartPie, FaLightbulb
 } from 'react-icons/fa';
 
 const TeacherDashboard = () => {
@@ -277,6 +277,138 @@ const TeacherDashboard = () => {
                 <FaChartPie className="w-8 h-8 text-pink-600 mb-2 mx-auto" />
                 <h4 className="font-medium text-gray-900">Phân tích sinh viên</h4>
                 <p className="text-sm text-gray-600">Xem xếp hạng và gom cụm câu hỏi</p>
+              </div>
+            </a>
+
+            <a
+              href="/mini/teacher/discussion"
+              className="block p-4 border border-gray-200 rounded-lg hover:shadow-md transition-all duration-200 hover:border-amber-300"
+            >
+              <div className="text-center">
+                <FaLightbulb className="w-8 h-8 text-amber-500 mb-2 mx-auto" />
+                <h4 className="font-medium text-gray-900">Ami Creator: Thảo luận</h4>
+                <p className="text-sm text-gray-600">Tạo câu hỏi thảo luận từ tài liệu môn học</p>
+              </div>
+            </a>
+
+            <a
+              href="/mini/teacher/scenario"
+              className="block p-4 border border-gray-200 rounded-lg hover:shadow-md transition-all duration-200 hover:border-amber-300"
+            >
+              <div className="text-center">
+                <FaLightbulb className="w-8 h-8 text-amber-500 mb-2 mx-auto" />
+                <h4 className="font-medium text-gray-900">Ami Creator: Kịch bản giảng dạy</h4>
+                <p className="text-sm text-gray-600">Lên tiến trình buổi học từ tài liệu môn học</p>
+              </div>
+            </a>
+
+            <a
+              href="/mini/teacher/interactive-case"
+              className="block p-4 border border-gray-200 rounded-lg hover:shadow-md transition-all duration-200 hover:border-amber-300"
+            >
+              <div className="text-center">
+                <FaLightbulb className="w-8 h-8 text-amber-500 mb-2 mx-auto" />
+                <h4 className="font-medium text-gray-900">Ami Creator: Tình huống tương tác</h4>
+                <p className="text-sm text-gray-600">Tạo case có các điểm ra quyết định</p>
+              </div>
+            </a>
+
+            <a
+              href="/mini/teacher/mindmap"
+              className="block p-4 border border-gray-200 rounded-lg hover:shadow-md transition-all duration-200 hover:border-amber-300"
+            >
+              <div className="text-center">
+                <FaLightbulb className="w-8 h-8 text-amber-500 mb-2 mx-auto" />
+                <h4 className="font-medium text-gray-900">Ami Creator: Bản đồ tư duy</h4>
+                <p className="text-sm text-gray-600">Tạo sơ đồ khái niệm của bài học</p>
+              </div>
+            </a>
+
+            <a
+              href="/mini/teacher/minigame"
+              className="block p-4 border border-gray-200 rounded-lg hover:shadow-md transition-all duration-200 hover:border-amber-300"
+            >
+              <div className="text-center">
+                <FaLightbulb className="w-8 h-8 text-amber-500 mb-2 mx-auto" />
+                <h4 className="font-medium text-gray-900">Ami Creator: Minigame</h4>
+                <p className="text-sm text-gray-600">Tạo thử thách ôn tập trên lớp</p>
+              </div>
+            </a>
+
+            <a
+              href="/mini/teacher/argument-review"
+              className="block p-4 border border-gray-200 rounded-lg hover:shadow-md transition-all duration-200 hover:border-amber-300"
+            >
+              <div className="text-center">
+                <FaLightbulb className="w-8 h-8 text-amber-500 mb-2 mx-auto" />
+                <h4 className="font-medium text-gray-900">Ami Review: Phản biện lập luận</h4>
+                <p className="text-sm text-gray-600">Kiểm tra logic và gợi ý phản biện</p>
+              </div>
+            </a>
+
+            <a
+              href="/mini/teacher/evidence-audit"
+              className="block p-4 border border-gray-200 rounded-lg hover:shadow-md transition-all duration-200 hover:border-amber-300"
+            >
+              <div className="text-center">
+                <FaLightbulb className="w-8 h-8 text-amber-500 mb-2 mx-auto" />
+                <h4 className="font-medium text-gray-900">Ami Review: Kiểm tra dẫn chứng</h4>
+                <p className="text-sm text-gray-600">Đối chiếu tuyên bố với tài liệu môn học</p>
+              </div>
+            </a>
+
+            <a
+              href="/mini/teacher/rubric-evaluation"
+              className="block p-4 border border-gray-200 rounded-lg hover:shadow-md transition-all duration-200 hover:border-amber-300"
+            >
+              <div className="text-center">
+                <FaLightbulb className="w-8 h-8 text-amber-500 mb-2 mx-auto" />
+                <h4 className="font-medium text-gray-900">Ami Review: Chấm theo rubric</h4>
+                <p className="text-sm text-gray-600">Chấm bài viết theo tiêu chí của bạn</p>
+              </div>
+            </a>
+
+            <a
+              href="/mini/teacher/debate"
+              className="block p-4 border border-gray-200 rounded-lg hover:shadow-md transition-all duration-200 hover:border-amber-300"
+            >
+              <div className="text-center">
+                <FaLightbulb className="w-8 h-8 text-amber-500 mb-2 mx-auto" />
+                <h4 className="font-medium text-gray-900">Chấm debate với Ami</h4>
+                <p className="text-sm text-gray-600">Xem phiên debate của sinh viên và ghi điểm</p>
+              </div>
+            </a>
+
+            <a
+              href="/mini/teacher/lesson-designer"
+              className="block p-4 border border-gray-200 rounded-lg hover:shadow-md transition-all duration-200 hover:border-amber-300"
+            >
+              <div className="text-center">
+                <FaLightbulb className="w-8 h-8 text-amber-500 mb-2 mx-auto" />
+                <h4 className="font-medium text-gray-900">Ami Creator: Thiết kế bài giảng</h4>
+                <p className="text-sm text-gray-600">Tạo cả bộ nội dung cho một buổi học</p>
+              </div>
+            </a>
+
+            <a
+              href="/mini/teacher/lessons"
+              className="block p-4 border border-gray-200 rounded-lg hover:shadow-md transition-all duration-200 hover:border-amber-300"
+            >
+              <div className="text-center">
+                <FaLightbulb className="w-8 h-8 text-amber-500 mb-2 mx-auto" />
+                <h4 className="font-medium text-gray-900">Bài giảng đã lưu</h4>
+                <p className="text-sm text-gray-600">Mở lại, sửa và quản lý gói bài giảng</p>
+              </div>
+            </a>
+
+            <a
+              href="/mini/teacher/activities"
+              className="block p-4 border border-gray-200 rounded-lg hover:shadow-md transition-all duration-200 hover:border-amber-300"
+            >
+              <div className="text-center">
+                <FaLightbulb className="w-8 h-8 text-amber-500 mb-2 mx-auto" />
+                <h4 className="font-medium text-gray-900">Hoạt động đã giao</h4>
+                <p className="text-sm text-gray-600">Xem hoạt động và bài nộp của sinh viên</p>
               </div>
             </a>
 

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import { API_ENDPOINTS } from '../config/api';
+import { exportStudentChatExcel } from '../utils/chatHistoryExport';
 import {
   FaComments,
   FaUsers,
@@ -116,6 +117,28 @@ const MessageManager = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+
+  // Xuất toàn bộ lịch sử hỏi đáp của sinh viên đang xem (mọi trang, không chỉ trang hiện tại).
+  const handleExportChat = async () => {
+    if (!selectedUser || isExporting) return;
+    setIsExporting(true);
+    setError('');
+    try {
+      const topic = availableChatbots.find((item) => String(item.source) === String(selectedUser.source));
+      const count = await exportStudentChatExcel({
+        studentId: selectedUser.user_id,
+        source: selectedUser.source,
+        topicName: topic?.name,
+        expectedCount: Number(selectedUser.message_count) || 0,
+      });
+      setSuccess(`Đã xuất ${count} lượt hỏi đáp ra file Excel.`);
+    } catch (err) {
+      setError('Lỗi khi xuất Excel: ' + err.message);
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const navigate = useNavigate();
 
@@ -699,6 +722,14 @@ const MessageManager = () => {
                         <FaComments className="w-3 h-3 ml-2 mr-1 inline-block align-middle" />
                         {selectedUser.session_count} phiên chat
                       </p>
+                      <button
+                        type="button"
+                        onClick={handleExportChat}
+                        disabled={isExporting}
+                        className="mt-1 text-sm font-semibold text-green-700 hover:text-green-800 disabled:opacity-60"
+                      >
+                        {isExporting ? 'Đang xuất…' : 'Xuất Excel toàn bộ lịch sử'}
+                      </button>
                     </div>
                   </div>
                   <button

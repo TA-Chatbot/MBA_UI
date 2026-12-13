@@ -24,6 +24,7 @@ export const API_ENDPOINTS = {
   // Chatbots
   CHATBOTS: `${AUTH_MINI_BASE}/chatbots`,
   CHATBOTS_COMPACT: `${AUTH_MINI_BASE}/chatbots?include_avatar=false&include_prompt=false`,
+  BOT_GROUPS: `${AUTH_MINI_BASE}/bot-groups`,
   CHATBOT_BY_ID: (id) => `${AUTH_MINI_BASE}/chatbots/${id}`,
   TERMS: `${AUTH_MINI_BASE}/terms`,
   ADMIN_TERMS: `${AUTH_MINI_BASE}/admin/terms`,
@@ -45,6 +46,9 @@ export const API_ENDPOINTS = {
   FILE_DELETE_BY_FILENAME: (source, filename) => `${AUTH_MINI_BASE}/mba/files/${source}/by-filename/${filename}?delete_original_file=true`,
 
   // Documents (RAG source references / preview)
+  // Tài liệu của một môn kèm id số (sổ tài liệu của MBA_AGENT) cho DocumentSelector.
+  DOCUMENT_OPTIONS: (source) =>
+    `${AUTH_MINI_BASE}/mba/documents?workspace_id=${encodeURIComponent(source)}`,
   DOCUMENT_METADATA: (documentId) => `${AUTH_MINI_BASE}/mba/documents/${documentId}`,
   DOCUMENT_FILE: (documentId, disposition = 'inline') =>
     `${AUTH_MINI_BASE}/mba/documents/${documentId}/file?disposition=${encodeURIComponent(disposition)}`,
@@ -160,6 +164,22 @@ export const API_ENDPOINTS = {
 
   // Teacher
   TEACHER_MY_TOPICS: `${AUTH_MINI_BASE}/teacher/my-topics`,
+  // Gói bài giảng và hoạt động học tập (giao theo môn học)
+  LESSON_PACKAGES: `${AUTH_MINI_BASE}/lesson-packages`,
+  LESSON_PACKAGE: (packageId) => `${AUTH_MINI_BASE}/lesson-packages/${encodeURIComponent(packageId)}`,
+  LEARNING_ACTIVITIES: `${AUTH_MINI_BASE}/learning-activities`,
+  STUDENT_LEARNING_ACTIVITIES: `${AUTH_MINI_BASE}/learning-activities/student`,
+  TEACHER_LEARNING_ACTIVITIES: `${AUTH_MINI_BASE}/learning-activities/teacher`,
+  LEARNING_ACTIVITY: (activityId) => `${AUTH_MINI_BASE}/learning-activities/${encodeURIComponent(activityId)}`,
+  LEARNING_ACTIVITY_SUBMISSIONS: (activityId) =>
+    `${AUTH_MINI_BASE}/learning-activities/${encodeURIComponent(activityId)}/submissions`,
+  // Chấm debate với Ami (điểm của giảng viên, tách khỏi điểm AI)
+  TEACHER_DEBATE_SESSIONS: (source) =>
+    `${AUTH_MINI_BASE}/teacher/debate/sessions?source=${encodeURIComponent(source)}`,
+  TEACHER_DEBATE_SESSION: (sessionId) =>
+    `${AUTH_MINI_BASE}/teacher/debate/sessions/${encodeURIComponent(sessionId)}`,
+  TEACHER_DEBATE_GRADE: (sessionId) =>
+    `${AUTH_MINI_BASE}/teacher/debate/sessions/${encodeURIComponent(sessionId)}/grade`,
   TEACHER_QUIZ_HISTORY: `${AUTH_MINI_BASE}/teacher/quiz-history`,
   TEACHER_ACTIVITY_STATS: `${AUTH_MINI_BASE}/admin/teacher-stats`,
   TEACHER_ACTIVITY_STATS_EXPORT: `${AUTH_MINI_BASE}/admin/teacher-stats/export`,

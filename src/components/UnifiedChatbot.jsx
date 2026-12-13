@@ -8,7 +8,7 @@ import rehypeKatex from 'rehype-katex';
 import { API_ENDPOINTS } from '../config/api';
 import QuizPopup from './QuizPopup';
 import { jwtDecode } from 'jwt-decode';
-import { Info, Minus, Plus, X } from 'lucide-react';
+import { Info, Minus, Plus, X, PanelLeftClose, PanelLeftOpen, MessageSquarePlus } from 'lucide-react';
 
 const timestamp = `${Date.now()}-${uuidv4()}`;
 
@@ -42,12 +42,12 @@ const REHYPE_PLUGINS = [rehypeKatex];
 // Hoisted ra module scope: nếu khai báo inline trong JSX thì mỗi render tạo
 // object mới, ReactMarkdown không bail-out được và parse lại toàn bộ markdown.
 const MD_COMPONENTS = {
-  h1: ({node, ...props}) => <h1 className="text-base font-bold mt-2 mb-1" {...props} />,
-  h2: ({node, ...props}) => <h2 className="text-sm font-bold mt-2 mb-1" {...props} />,
-  h3: ({node, ...props}) => <h3 className="text-sm font-semibold mt-1 mb-1" {...props} />,
-  p: ({node, ...props}) => <p className="mb-1 last:mb-0 leading-relaxed" {...props} />,
-  ul: ({node, ...props}) => <ul className="list-disc pl-4 mb-1 space-y-0.5" {...props} />,
-  ol: ({node, ...props}) => <ol className="list-decimal pl-4 mb-1 space-y-0.5" {...props} />,
+  h1: ({node, ...props}) => <h1 className="text-xl font-bold mt-5 mb-2" {...props} />,
+  h2: ({node, ...props}) => <h2 className="text-lg font-bold mt-4 mb-2" {...props} />,
+  h3: ({node, ...props}) => <h3 className="text-base font-semibold mt-3 mb-1.5" {...props} />,
+  p: ({node, ...props}) => <p className="mb-3 last:mb-0 leading-7" {...props} />,
+  ul: ({node, ...props}) => <ul className="list-disc pl-5 mb-3 space-y-1" {...props} />,
+  ol: ({node, ...props}) => <ol className="list-decimal pl-5 mb-3 space-y-1" {...props} />,
   li: ({node, ...props}) => <li className="leading-relaxed" {...props} />,
   strong: ({node, ...props}) => <strong className="font-semibold" {...props} />,
   em: ({node, ...props}) => <em className="italic" {...props} />,
@@ -73,12 +73,13 @@ const MD_COMPONENTS = {
 // các tin nhắn còn lại giữ nguyên identity và bỏ qua được re-render.
 const ChatMessageRow = memo(function ChatMessageRow({ message }) {
   const mdText = useMemo(() => preprocessMath(message.text || ''), [message.text]);
+  const isUser = message.sender === "user";
 
   return (
-    <div className={`flex ${message.sender === "user" ? "justify-end" : "justify-start"}`}>
-      <div className={`${message.sender === "user" ? "max-w-xs lg:max-w-md xl:max-w-lg" : "max-w-[90%]"} ${message.sender === "user" ? "bg-blue-600 text-white" : "bg-white text-gray-800"} rounded-lg p-3 ${message.sender === "user" ? "rounded-br-none" : "rounded-bl-none"} shadow-md break-words ${message.historyId ? "opacity-90 border-l-4 border-gray-300" : ""}`}>
+    <div className={`flex w-full ${isUser ? "justify-end" : "justify-start"}`}>
+      <div className={`${isUser ? "max-w-[min(88%,42rem)] rounded-3xl bg-[#f4f4f4] px-5 py-3.5 text-gray-900" : "w-full max-w-3xl py-2 text-gray-800"} break-words ${message.historyId ? "opacity-90" : ""}`}>
         <ReactMarkdown
-          className="text-sm whitespace-normal mb-1"
+          className="text-[15px] whitespace-normal"
           remarkPlugins={REMARK_PLUGINS}
           rehypePlugins={REHYPE_PLUGINS}
           components={MD_COMPONENTS}
@@ -90,8 +91,8 @@ const ChatMessageRow = memo(function ChatMessageRow({ message }) {
             aria-hidden
           />
         )}
-        <div className="flex justify-between items-center mt-2 text-xs">
-          <p className={`${message.sender === "user" ? "text-blue-200" : "text-gray-500"}`}>
+        <div className={`flex items-center mt-2 text-[11px] ${isUser ? "justify-end text-gray-500" : "justify-start text-gray-400"}`}>
+          <p>
             {message.historyId && <span className="text-xs opacity-70">📜 </span>}
             {message.streaming ? 'Đang trả lời...' : message.timestamp}
           </p>
@@ -146,10 +147,12 @@ const UnifiedChatbot = ({
   const [answerDisplayMode, setAnswerDisplayMode] = useState("sequential");
   const [orderedPracticeScope, setOrderedPracticeScope] = useState(null);
   const [isLoadingChapters, setIsLoadingChapters] = useState(false);
-  const [chatHistory, setChatHistory] = useState([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [messages, setMessages] = useState([]);
   const [sessionId, setSessionId] = useState(null);
+  const [sessions, setSessions] = useState([]);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isMobileHistoryOpen, setIsMobileHistoryOpen] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
@@ -246,49 +249,66 @@ const UnifiedChatbot = ({
     return formattedMessages;
   }, []);
 
-  // Function để load lịch sử chat
-  const loadChatHistory = useCallback(async () => {
-    if (!username || !chatbotConfig.source) return;
+  const loadCourseSessions = useCallback(async () => {
+    if (!username || !chatbotConfig.source) return [];
+    try {
+      const token = localStorage.getItem('access_token');
+      const response = await fetch(API_ENDPOINTS.CHAT_SESSIONS(username, chatbotConfig.source, 50, 0), {
+        headers: {
+          "accept": "application/json",
+          "Authorization": token ? `Bearer ${token}` : "",
+          "ngrok-skip-browser-warning": "69420",
+        },
+      });
+      if (!response.ok) throw new Error(`Sessions HTTP ${response.status}`);
+      const data = await response.json();
+      const fetched = data.sessions || [];
+      setSessions(fetched);
+      return fetched;
+    } catch (error) {
+      console.error('Error loading chat sessions:', error);
+      setSessions([]);
+      return [];
+    }
+  }, [username, chatbotConfig.source]);
 
+  const loadSessionMessages = useCallback(async (selectedSessionId) => {
+    if (!selectedSessionId) {
+      setMessages([]);
+      return;
+    }
     setIsLoadingHistory(true);
     try {
       const token = localStorage.getItem('access_token');
-      const headers = {
-        "accept": "application/json",
-        "ngrok-skip-browser-warning": "69420",
-      };
-
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-
-      const response = await fetch(
-        API_ENDPOINTS.CHAT_HISTORY(username, 50, 0, chatbotConfig.source),
-        {
-          method: "GET",
-          headers: headers,
-        }
-      );
-
-      if (response.ok) {
-        const data = await response.json();
-        if (data.status === "ok" && data.chat_history && data.chat_history.length > 0) {
-          const formattedHistory = formatChatHistoryToMessages(data.chat_history.reverse());
-          setChatHistory(formattedHistory);
-          setMessages(formattedHistory);
-        } else {
-          setChatHistory([]);
-          setMessages([]);
-        }
-      }
+      const response = await fetch(API_ENDPOINTS.CHAT_SESSION_DETAIL(selectedSessionId), {
+        headers: {
+          "accept": "application/json",
+          "Authorization": token ? `Bearer ${token}` : "",
+          "ngrok-skip-browser-warning": "69420",
+        },
+      });
+      if (!response.ok) throw new Error(`Session HTTP ${response.status}`);
+      const data = await response.json();
+      const history = data.history || data.chat_history || [];
+      const formatted = formatChatHistoryToMessages(history);
+      setMessages(formatted);
     } catch (error) {
-      console.error('Error loading chat history:', error);
-      setChatHistory([]);
+      console.error('Error loading chat session:', error);
       setMessages([]);
     } finally {
       setIsLoadingHistory(false);
     }
-  }, [username, chatbotConfig.source, formatChatHistoryToMessages]);
+  }, [formatChatHistoryToMessages]);
+
+  const startNewChat = useCallback(() => {
+    rememberSessionId(uuidv4());
+    setMessages([]);
+  }, [rememberSessionId]);
+
+  const openChatSession = useCallback((selectedSessionId) => {
+    rememberSessionId(selectedSessionId);
+    loadSessionMessages(selectedSessionId);
+  }, [rememberSessionId, loadSessionMessages]);
 
   // Function để hiển thị toast notification
   const showToastNotification = useCallback((message, type = "success") => {
@@ -333,8 +353,8 @@ const UnifiedChatbot = ({
       if (response.ok) {
         const data = await response.json();
         if (data.status === "ok") {
-          setChatHistory([]);
           setMessages([]);
+          setSessions([]);
           rememberSessionId(uuidv4());
           showToastNotification(`🎉 Đã xóa thành công ${data.deleted_count} tin nhắn chat!`, "success");
         }
@@ -417,7 +437,9 @@ const UnifiedChatbot = ({
 
     setShowChapterSelector(false);
     const hasQuestionRanges = quizSelectionMode !== "random" && (selectedChapter || availableQuestionCount > 0);
-    const rangeEnd = hasQuestionRanges ? Math.min(quizRangeStart + 49, selectedChapter?.count ?? availableQuestionCount) : null;
+    const rangeEnd = hasQuestionRanges
+      ? Math.min(quizRangeStart + requestedCount - 1, selectedChapter?.count ?? availableQuestionCount)
+      : null;
     openQuizPractice(selectedChapters, quizSelectionMode, requestedCount, hasQuestionRanges ? quizRangeStart : null, rangeEnd);
   }, [availableChapters, availableQuestionCount, maxQuestionCount, openQuizPractice, quizQuestionCount, quizRangeStart, quizSelectionMode, selectedChapter, selectedChapters, showToastNotification]);
 
@@ -741,9 +763,10 @@ const UnifiedChatbot = ({
         }]);
       } finally {
         setIsLoading(false);
+        if (chatbotConfig.id !== 0) loadCourseSessions();
       }
     }
-  }, [inputMessage, isLoading, chatbotConfig.id, chatbotConfig.name, chatbotConfig.source, username, sessionId, ensureSessionId, rememberSessionId, isSpeakerActive, speakText, setIsLoading, formatSourceLabels]);
+  }, [inputMessage, isLoading, chatbotConfig.id, chatbotConfig.name, chatbotConfig.source, username, sessionId, ensureSessionId, rememberSessionId, isSpeakerActive, speakText, setIsLoading, formatSourceLabels, loadCourseSessions]);
 
   const handleKeyPress = useCallback((e) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -804,21 +827,29 @@ const UnifiedChatbot = ({
   }, [messages]);
 
   useEffect(() => {
-    if (chatbotConfig && chatbotConfig.source && username) {
-      loadChatHistory();
-    }
-  }, [chatbotConfig.source, username]);
-
-  useEffect(() => {
-    setChatHistory([]);
+    let cancelled = false;
     setMessages([]);
-  }, [chatbotConfig.source]);
+    setSessions([]);
+    if (!chatbotConfig?.source || !username) return undefined;
 
-  useEffect(() => {
-    if (chatbotConfig.source) {
-      ensureSessionId();
-    }
-  }, [chatbotConfig.source, ensureSessionId]);
+    (async () => {
+      setIsLoadingHistory(true);
+      const availableSessions = await loadCourseSessions();
+      if (cancelled) return;
+      const rememberedId = sessionStorage.getItem(sessionStorageKey);
+      const currentSession = availableSessions.find((item) => item.session_id === rememberedId);
+      const selectedId = currentSession?.session_id || availableSessions[0]?.session_id;
+      if (selectedId) {
+        rememberSessionId(selectedId);
+        await loadSessionMessages(selectedId);
+      } else {
+        ensureSessionId();
+      }
+      if (!cancelled) setIsLoadingHistory(false);
+    })();
+
+    return () => { cancelled = true; };
+  }, [chatbotConfig?.source, username, loadCourseSessions, loadSessionMessages, sessionStorageKey, rememberSessionId, ensureSessionId]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -841,7 +872,68 @@ const UnifiedChatbot = ({
   }, [isLoading, loadingMessages.length]);
 
   return (
-    <div className="flex flex-col h-full bg-gray-100 overflow-hidden">
+    <div className="relative flex h-full min-h-0 overflow-hidden bg-white text-gray-900">
+      {isMobileHistoryOpen && <div className="absolute inset-0 z-40 flex bg-black/30 md:hidden" onClick={() => setIsMobileHistoryOpen(false)}>
+        <aside className="flex h-full w-[min(20rem,85vw)] flex-col bg-[#f9f9f9] p-3 shadow-xl" onClick={(event) => event.stopPropagation()}>
+          <div className="mb-3 flex items-center justify-between px-1">
+            <span className="truncate text-sm font-semibold">{chatbotConfig.name || "Lịch sử chat"}</span>
+            <button type="button" onClick={() => setIsMobileHistoryOpen(false)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-200" aria-label="Đóng lịch sử"><X size={18} /></button>
+          </div>
+          <button type="button" onClick={() => { startNewChat(); setIsMobileHistoryOpen(false); }} className="mb-3 flex min-h-10 items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium hover:bg-gray-100"><MessageSquarePlus size={17} /> Chat mới</button>
+          <p className="px-2 pb-2 text-xs font-medium text-gray-500">Các phiên gần đây</p>
+          <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+            {sessions.map((item) => {
+              const itemId = item.session_id || item._id;
+              const title = item.title || item.first_message || item.last_message || "Cuộc trò chuyện mới";
+              return <button key={itemId} type="button" onClick={() => { openChatSession(itemId); setIsMobileHistoryOpen(false); }} className={`w-full truncate rounded-lg px-3 py-2.5 text-left text-sm ${itemId === sessionId ? "bg-gray-200" : "hover:bg-gray-100"}`}>{title}</button>;
+            })}
+            {sessions.length === 0 && <p className="px-2 py-3 text-xs text-gray-500">Các cuộc trò chuyện của môn này sẽ xuất hiện ở đây.</p>}
+          </div>
+        </aside>
+      </div>}
+      <aside className={`${isSidebarOpen ? "w-72" : "w-14"} hidden shrink-0 flex-col border-r border-gray-200 bg-[#f9f9f9] transition-[width] duration-200 md:flex`}>
+        <div className={`flex h-14 items-center ${isSidebarOpen ? "justify-between px-3" : "justify-center"}`}>
+          {isSidebarOpen && <span className="truncate px-1 text-sm font-semibold text-gray-800">{chatbotConfig.name || "Lịch sử chat"}</span>}
+          <button
+            type="button"
+            onClick={() => setIsSidebarOpen((open) => !open)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-200"
+            title={isSidebarOpen ? "Thu gọn thanh bên" : "Mở thanh bên"}
+            aria-label={isSidebarOpen ? "Thu gọn thanh bên" : "Mở thanh bên"}
+          >
+            {isSidebarOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
+          </button>
+        </div>
+        {!isSidebarOpen && <button type="button" onClick={startNewChat} className="mx-auto mt-2 inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-200" title="Chat mới" aria-label="Chat mới"><MessageSquarePlus size={17} /></button>}
+        {isSidebarOpen && <>
+          <div className="px-3 pb-3">
+            <button type="button" onClick={startNewChat} className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-sm font-medium text-gray-800 shadow-sm transition hover:bg-gray-100">
+              <MessageSquarePlus size={17} /> Chat mới
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+            <p className="px-2 pb-2 pt-1 text-xs font-medium text-gray-500">Các phiên gần đây</p>
+            {sessions.length === 0 && <p className="px-2 py-3 text-xs leading-5 text-gray-500">Các cuộc trò chuyện của môn này sẽ xuất hiện ở đây.</p>}
+            <div className="space-y-1">
+              {sessions.map((item) => {
+                const itemId = item.session_id || item._id;
+                const title = item.title || item.first_message || item.last_message || "Cuộc trò chuyện mới";
+                return <button
+                  key={itemId}
+                  type="button"
+                  onClick={() => openChatSession(itemId)}
+                  className={`w-full truncate rounded-lg px-3 py-2.5 text-left text-sm transition ${itemId === sessionId ? "bg-gray-200 text-gray-900" : "text-gray-700 hover:bg-gray-100"}`}
+                  title={title}
+                >{title}</button>;
+              })}
+            </div>
+          </div>
+        </>}
+      </aside>
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="flex h-12 shrink-0 items-center border-b border-gray-100 px-3 md:hidden">
+        <button type="button" onClick={() => setIsMobileHistoryOpen(true)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100" aria-label="Mở lịch sử chat" title="Lịch sử chat"><FaHistory /></button>
+      </div>
       <style>{`
         @keyframes loadingProgress {
           0% { width: 0%; }
@@ -862,115 +954,81 @@ const UnifiedChatbot = ({
           font-size: 1em;
         }
       `}</style>
-      <div ref={chatHistoryRef} className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div ref={chatHistoryRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6">
         {isLoadingHistory && (
-          <div className="flex justify-center items-center py-4">
-            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500"></div>
-            <span className="ml-2 text-gray-600">Đang tải lịch sử chat...</span>
+          <div className="mx-auto flex max-w-3xl items-center justify-center py-5 text-sm text-gray-500">
+            <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-gray-200 border-t-red-700"></div>
+            Đang tải lịch sử chat...
           </div>
         )}
         {!isLoadingHistory && messages.length === 0 && (
-          <div className="flex justify-center items-center py-12 bg-gray-50">
-            <div className="relative bg-white text-gray-700 rounded-xl shadow-sm p-6 text-center max-w-md transform transition-all hover:scale-102 duration-200">
-              {/* Icon nhẹ nhàng */}
-              <div className="text-4xl mb-3">🌟</div>
-
-              {/* Tiêu đề thanh lịch */}
-              <h1 className="font-semibold text-2xl mb-2 text-gray-800">
-                Xin chào!
-              </h1>
-
-              {/* Mô tả tối giản */}
-              <p className="text-sm text-gray-500 leading-relaxed">
-                Tôi là trợ lý AI.
-                Hỏi tôi bất cứ điều gì hoặc bắt đầu trò chuyện nhé!
-              </p>
-
-              {/* Nút đơn giản */}
-              {/* <button className="mt-5 px-5 py-2 bg-blue-100 text-blue-700 rounded-full hover:bg-blue-200 transition-colors duration-200">
-        Khám phá ngay
-      </button> */}
-            </div>
+          <div className="mx-auto flex min-h-[45vh] max-w-3xl flex-col justify-center px-2 py-12">
+            <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Mình có thể giúp gì cho bạn?</h1>
+            <p className="mt-2 text-sm leading-6 text-gray-500">Hỏi về {chatbotConfig.name || "môn học này"}, hoặc chọn Luyện tập để ôn trắc nghiệm.</p>
           </div>
         )}
-        {messages.map((message) => (
-          <ChatMessageRow key={message.id} message={message} />
-        ))}
+        <div className="mx-auto max-w-3xl space-y-7">
+          {messages.map((message) => (
+            <ChatMessageRow key={message.id} message={message} />
+          ))}
+        </div>
         {isLoading && (
-          <div className="flex justify-start">
-            <div className="max-w-xs lg:max-w-md xl:max-w-lg bg-white text-gray-800 rounded-lg p-4 rounded-bl-none shadow-md border-l-4 border-blue-400">
-              <div className="flex items-center space-x-3">
-                <div className="flex items-center space-x-1">
-                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"></div>
-                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
-                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center space-x-2">
-                    <span className="text-2xl animate-pulse">{loadingMessages[loadingMessageIndex].emoji}</span>
-                    <span className="text-sm font-medium text-gray-700 animate-pulse">
-                      {loadingMessages[loadingMessageIndex].text}
-                    </span>
-                  </div>
-                  <div className="mt-1 text-xs text-gray-500">
-                    <span className="animate-pulse">{loadingMessages[loadingMessageIndex].subtitle}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Progress bar animation */}
-              <div className="mt-3 w-full bg-gray-200 rounded-full h-1">
-                <div className="bg-blue-500 h-1 rounded-full animate-pulse" style={{
-                  width: '0%',
-                  animation: 'loadingProgress 3s ease-in-out infinite'
-                }}></div>
-              </div>
-            </div>
+          <div className="mx-auto mt-5 flex max-w-3xl items-center gap-3 py-2 text-sm text-gray-600">
+            <span className="flex gap-1" aria-hidden="true">
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-red-600"></span>
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-red-600 [animation-delay:120ms]"></span>
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-red-600 [animation-delay:240ms]"></span>
+            </span>
+            <span>{loadingMessages[loadingMessageIndex].text}</span>
           </div>
         )}
       </div>
 
-      <div className="bg-white border-t border-gray-200 p-4">
-        <div className="flex items-center space-x-2">
+      <div className="shrink-0 bg-white px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 sm:px-6">
+        <div className="mx-auto max-w-3xl rounded-3xl border border-gray-200 bg-white p-2 shadow-[0_4px_24px_rgba(0,0,0,0.07)] transition focus-within:border-gray-300 focus-within:shadow-[0_4px_28px_rgba(0,0,0,0.10)]">
           <textarea
             ref={textareaRef}
             value={inputMessage}
             onChange={(e) => setInputMessage(e.target.value)}
             onKeyPress={handleKeyPress}
-            placeholder="Nhập tin nhắn của bạn…"
-            className="flex-1 border border-gray-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none overflow-y-auto"
+            placeholder="Nhắn tin cho trợ giảng..."
+            aria-label="Nhắn tin cho trợ giảng"
+            className="max-h-40 min-h-12 w-full resize-none overflow-y-auto border-0 bg-transparent px-3 py-3 text-[15px] leading-6 text-gray-900 outline-none placeholder:text-gray-400 focus:ring-0"
             rows="1"
-            style={{ minHeight: '40px', maxHeight: '160px' }}
           />
-          <button
-            onClick={handleOpenQuiz}
-            disabled={isLoadingChapters}
-            className="bg-green-500 text-white p-2 rounded-full hover:bg-green-600 focus:outline-none flex items-center space-x-2 disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            <FaQuestionCircle className="w-5 h-5" />
-            <span>{isLoadingChapters ? "Đang tải..." : "Luyện tập"}</span>
-          </button>
-          <button
-            onClick={clearChatHistory}
-            className="p-2 rounded-full bg-gray-200 text-gray-600 hover:bg-red-100 hover:text-red-600 focus:outline-none transition-colors duration-200"
-            title="Xóa lịch sử chat"
-          >
-            <FaTrash className="w-4 h-4" />
-          </button>
-          {/* <button
-            onClick={toggleVoiceInput}
-            className={`p-2 rounded-full ${isVoiceInputActive ? "bg-red-500 text-white" : "bg-gray-200 text-gray-600"} hover:bg-opacity-80 focus:outline-none`}
-          >
-            <FaMicrophone className="w-4 h-4" />
-          </button> */}
-          <button
-            onClick={handleSendMessage}
-            className="bg-blue-500 text-white p-2 rounded-full hover:bg-blue-600 focus:outline-none"
-          >
-            <FaPaperPlane className="w-5 h-5" />
-          </button>
+          <div className="flex items-center justify-between gap-2 px-1 pb-1">
+            <button
+              onClick={handleOpenQuiz}
+              disabled={isLoadingChapters}
+              className="inline-flex min-h-9 items-center gap-2 rounded-full px-3 text-sm font-medium text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Bắt đầu luyện tập trắc nghiệm"
+            >
+              <FaQuestionCircle className="text-red-700" />
+              <span>{isLoadingChapters ? "Đang tải..." : "Luyện tập"}</span>
+            </button>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={clearChatHistory}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-gray-500 transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+                title="Xóa lịch sử chat"
+                aria-label="Xóa lịch sử chat"
+              >
+                <FaTrash className="h-3.5 w-3.5" />
+              </button>
+              <button
+                onClick={handleSendMessage}
+                disabled={!inputMessage.trim() || isLoading}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-gray-900 text-white transition hover:bg-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400"
+                title="Gửi tin nhắn"
+                aria-label="Gửi tin nhắn"
+              >
+                <FaPaperPlane className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
         </div>
       </div>
+      </main>
 
       {isQuizOpen && (
         <QuizPopup

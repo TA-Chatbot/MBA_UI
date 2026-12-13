@@ -26,6 +26,7 @@ async function request(url, options = {}) {
   if (!response.ok) {
     const error = new Error(errorMessage(payload, response.status));
     error.status = response.status;
+    error.code = payload?.detail?.code || payload?.code || null;
     error.payload = payload;
     throw error;
   }

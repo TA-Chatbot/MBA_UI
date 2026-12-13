@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from "react";
-import { FaBars, FaChevronLeft, FaHome, FaComment, FaSearch } from "react-icons/fa";
-import { BsCircleFill } from "react-icons/bs";
+import { useLocation, useNavigate } from "react-router-dom";
+import { FaHome, FaSearch, FaCalendarAlt, FaArrowRight, FaBookOpen, FaPlus } from "react-icons/fa";
 import UnifiedChatbot from "./UnifiedChatbot";
-import { ResizableBox } from 'react-resizable';
-import 'react-resizable/css/styles.css';
+import GroupChat, { CreateGroupModal, GroupAvatar } from "./GroupChat";
 import { API_ENDPOINTS } from '../config/api';
 import Navbar from '../pages/Navbar';
 import Footer from '../pages/Footer';
+import {
+  getEffectiveAcademicTerm,
+  setSelectedAcademicTerm,
+  storeAcademicTermState,
+} from '../config/academicTerm';
 
 const DEFAULT_CHATBOT_AVATAR = "https://cdn-icons-png.flaticon.com/512/1698/1698535.png";
 
@@ -17,20 +21,24 @@ const getChatbotLabel = (chatbot) => {
   return name || code || "Chatbot";
 };
 
-const getAvatarSrc = (chatbot) => chatbot?.avatar || DEFAULT_CHATBOT_AVATAR;
-
 const ChatUI = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [chatbots, setChatbots] = useState([]);
   const [currentChat, setCurrentChat] = useState(null);
+  const [terms, setTerms] = useState([]);
+  const [selectedTerm, setSelectedTerm] = useState("");
+  const [latestTerm, setLatestTerm] = useState("");
+  const [canSelectTerm, setCanSelectTerm] = useState(false);
   const [chatHistories, setChatHistories] = useState({});
   const [isSpeakerActive, setIsSpeakerActive] = useState(false);
   const [isSourcePopupOpen, setIsSourcePopupOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [selectedSources, setSelectedSources] = useState([]);
-  const [currentView, setCurrentView] = useState("chat");
   const [searchQuery, setSearchQuery] = useState("");
   const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [groups, setGroups] = useState([]);
+  const [isCreatingGroup, setIsCreatingGroup] = useState(false);
 
   const speechSynthesis = window.speechSynthesis;
 
@@ -52,16 +60,27 @@ const ChatUI = () => {
         );
         const data = await response.json();
 
-        setChatbots(data.chatbots);
+        const availableChatbots = data.chatbots || [];
+        setChatbots(availableChatbots);
 
-        // Set current chat to first chatbot
-        if (data.chatbots.length > 0) {
-          setCurrentChat(data.chatbots[0]);
+        const termsResponse = await fetch(API_ENDPOINTS.TERMS, {
+          headers: {
+            'accept': 'application/json',
+            'Authorization': `Bearer ${accessToken}`
+          }
+        });
+        if (termsResponse.ok) {
+          const termData = await termsResponse.json();
+          storeAcademicTermState({ latestTerm: termData.latest_term, selectedTerm: termData.selected_term });
+          setTerms(termData.terms || []);
+          setLatestTerm(termData.latest_term || "");
+          setCanSelectTerm(Boolean(termData.can_select));
+          setSelectedTerm(getEffectiveAcademicTerm());
         }
 
         // Initialize chat histories for all chatbots
         const initialHistories = {};
-        data.chatbots.forEach(chatbot => {
+        availableChatbots.forEach(chatbot => {
           initialHistories[chatbot.id] = [
             {
               id: 1,
@@ -81,7 +100,6 @@ const ChatUI = () => {
           { id: 0, name: "Tổng hợp", source: "tonghop", quizTopic: "tonghop", avatar: DEFAULT_CHATBOT_AVATAR }
         ];
         setChatbots(defaultChatbots);
-        setCurrentChat(defaultChatbots[0]);
         setChatHistories({
           0: [
             { id: 1, text: "Rất vui được gặp bạn, mình là LISA, trợ lí AI. Mình có thể giúp gì cho bạn không?", sender: "bot", timestamp: new Date().toLocaleTimeString(), sources: [] }
@@ -94,6 +112,38 @@ const ChatUI = () => {
 
     fetchChatbots();
   }, []);
+
+  useEffect(() => {
+    const selectedCourseId = new URLSearchParams(location.search).get("course");
+    if (!selectedCourseId) {
+      setCurrentChat(null);
+      return;
+    }
+
+    const selectedCourse = chatbots.find((chatbot) => String(chatbot.id) === selectedCourseId);
+    setCurrentChat(selectedCourse || null);
+  }, [chatbots, location.search]);
+
+  // Bot groups: a student's own group chats of several course chatbots, opened with ?group=<id> like courses.
+  useEffect(() => {
+    fetch(API_ENDPOINTS.BOT_GROUPS, { headers: { Authorization: `Bearer ${localStorage.getItem('access_token')}` } })
+      .then((r) => (r.ok ? r.json() : { groups: [] }))
+      .then((data) => setGroups(data.groups || []))
+      .catch(() => setGroups([]));
+  }, []);
+
+  const currentGroup = groups.find((group) => group.id === new URLSearchParams(location.search).get("group")) || null;
+
+  const handleGroupCreated = (group) => {
+    setGroups((prev) => [group, ...prev]);
+    setIsCreatingGroup(false);
+    navigate({ search: `?group=${encodeURIComponent(group.id)}` });
+  };
+
+  const handleGroupDeleted = (groupId) => {
+    setGroups((prev) => prev.filter((group) => group.id !== groupId));
+    navigate({ search: "" });
+  };
 
   const toggleSpeaker = () => {
     if (isSpeakerActive) {
@@ -146,10 +196,6 @@ const ChatUI = () => {
     setIsSourcePopupOpen(!isSourcePopupOpen);
   };
 
-  const toggleSidebar = () => {
-    setIsSidebarOpen(!isSidebarOpen);
-  };
-
   const renderIntroduction = () => {
     window.location.href = "/mini/";
   };
@@ -182,7 +228,7 @@ const ChatUI = () => {
   }
 
   // Show empty state if account has no chatbots assigned
-  if (chatbots.length === 0 || !currentChat) {
+  if (chatbots.length === 0) {
     return (
       <div className="min-h-screen flex flex-col bg-gradient-to-br from-red-100 to-pink-100">
         <Navbar />
@@ -203,118 +249,203 @@ const ChatUI = () => {
     removeVietnameseDiacritics(getChatbotLabel(chatbot)).includes(removeVietnameseDiacritics(searchQuery))
   );
 
-  return (
-    <div className="flex h-[100dvh] bg-gray-100">
-      {/* Sidebar */}
-      <div className={`${isSidebarOpen ? 'w-full md:w-1/4 lg:w-1/5' : 'w-0'} bg-white border-r border-gray-200 overflow-y-auto transition-all duration-300 ease-in-out absolute md:relative z-10 h-full`}>
-        <div className="flex justify-between items-center p-4 border-b border-gray-200">
-          <h2 className="text-xl font-semibold">Chatbots</h2>
-          <button onClick={toggleSidebar} className="text-gray-500 hover:text-gray-700 focus:outline-none">
-            <FaChevronLeft className="w-5 h-5" />
+  const getTermLabel = (term) => term.label || `${term.academic_year || term.year_key || ""} · Kỳ ${term.semester || ""}`;
+
+  const handleTermChange = (event) => {
+    const nextTerm = event.target.value;
+    if (!canSelectTerm && nextTerm !== latestTerm) return;
+    setSelectedAcademicTerm(nextTerm);
+    window.location.reload();
+  };
+
+  const handleCourseSelect = (chatbot) => {
+    navigate({ search: `?course=${encodeURIComponent(String(chatbot.id))}` });
+  };
+
+  if (currentGroup) {
+    return (
+      <div className="flex h-[100dvh] flex-col bg-white">
+        <div className="z-10 flex h-[68px] shrink-0 items-center justify-between gap-3 border-b border-gray-100 bg-white/95 px-4 backdrop-blur sm:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <GroupAvatar members={currentGroup.members} />
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-red-700">Nhóm chat</p>
+              <h2 className="truncate text-sm font-semibold text-gray-900 sm:text-base">{currentGroup.name}</h2>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={renderIntroduction}
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+            title="Về trang chủ"
+            aria-label="Về trang chủ"
+          >
+            <FaHome className="h-4 w-4" />
           </button>
         </div>
-
-        {/* Search Box */}
-        <div className="p-3 border-b border-gray-200">
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="Tìm kiếm chatbot..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
-            />
-            <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-          </div>
-        </div>
-
-        {filteredChatbots.map((chatbot) => (
-          <div
-            key={chatbot.id}
-            className={`flex items-center p-4 hover:bg-gray-100 cursor-pointer ${currentChat.id === chatbot.id ? "bg-blue-50" : ""}`}
-            onClick={() => {
-              setCurrentChat(chatbot);
-              if (window.innerWidth < 768) {
-                setIsSidebarOpen(false);
-              }
-            }}
-          >
-            <img
-              src={getAvatarSrc(chatbot)}
-              alt={getChatbotLabel(chatbot)}
-              className="w-10 h-10 rounded-full mr-3"
-              onError={(e) => {
-                e.currentTarget.src = DEFAULT_CHATBOT_AVATAR;
-              }}
-            />
-            <div className="min-w-0">
-              <h3 className="font-semibold truncate">{getChatbotLabel(chatbot)}</h3>
-              <p className="text-sm text-gray-500 truncate">{chatbot.lastMessage || "Sẵn sàng trò chuyện"}</p>
-            </div>
-          </div>
-        ))}
+        <GroupChat key={currentGroup.id} group={currentGroup} onDeleted={handleGroupDeleted} />
       </div>
+    );
+  }
 
-      {/* Main Section */}
-      <div className="flex-1 flex flex-col">
-        {/* Header */}
-        <div className="bg-white border-b border-gray-200 p-4 flex items-center justify-between">
-          <div className="flex items-center">
-            {!isSidebarOpen && (
-              <button onClick={toggleSidebar} className="mr-4 text-gray-500 hover:text-gray-700 focus:outline-none">
-                <FaBars className="w-5 h-5" />
-              </button>
-            )}
-            <img
-              src={getAvatarSrc(currentChat)}
-              alt={getChatbotLabel(currentChat)}
-              className="w-10 h-10 rounded-full mr-3"
-              onError={(e) => {
-                e.currentTarget.src = DEFAULT_CHATBOT_AVATAR;
-              }}
-            />
-            <div className="min-w-0">
-              <h2 className="font-semibold truncate">{getChatbotLabel(currentChat)}</h2>
-              <div className="flex items-center text-sm text-green-500">
-                <BsCircleFill className="w-2 h-2 mr-1" />
-                <span>Online</span>
-              </div>
+  if (!currentChat) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col">
+        <Navbar />
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-12 pt-28 sm:px-6 lg:px-8">
+          <section className="mb-8 flex flex-col gap-5 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:flex-row sm:items-end sm:justify-between sm:p-8">
+            <div>
+              <p className="mb-2 text-sm font-semibold uppercase tracking-[0.16em] text-red-700">Trợ giảng AI PTIT</p>
+              <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Bạn muốn học môn nào?</h1>
+              <p className="mt-2 max-w-xl text-slate-600">Chọn một học phần để bắt đầu trao đổi với trợ giảng AI của môn đó.</p>
             </div>
+            <label className="block w-full sm:w-80">
+              <span className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
+                <FaCalendarAlt className="text-red-700" /> Học kỳ
+              </span>
+              <select
+                aria-label="Chọn học kỳ"
+                value={selectedTerm || latestTerm}
+                onChange={handleTermChange}
+                className="h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-red-600 focus:ring-4 focus:ring-red-100"
+              >
+                {terms.map((term) => {
+                  const locked = !canSelectTerm && term.term !== latestTerm;
+                  return (
+                    <option key={term.term} value={term.term} disabled={locked}>
+                      {getTermLabel(term)}{locked ? " · Chưa mở" : ""}
+                    </option>
+                  );
+                })}
+              </select>
+              {!canSelectTerm && <span className="mt-2 block text-xs text-slate-500">Hiện sinh viên chỉ truy cập được học kỳ mới nhất.</span>}
+            </label>
+          </section>
+
+          {chatbots.length >= 2 && (
+            <section className="mb-10" aria-labelledby="group-chat-heading">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <div>
+                  <h2 id="group-chat-heading" className="text-xl font-bold text-slate-900">Nhóm chat</h2>
+                  <p className="mt-1 text-sm text-slate-500">Hỏi nhiều trợ giảng cùng lúc: các trợ giảng bàn với nhau rồi trả lời.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCreatingGroup(true)}
+                  className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl bg-red-700 px-4 text-sm font-semibold text-white transition hover:bg-red-800 focus:outline-none focus:ring-4 focus:ring-red-100"
+                >
+                  <FaPlus className="h-3 w-3" /> Tạo nhóm
+                </button>
+              </div>
+              {groups.length > 0 && (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {groups.map((group) => (
+                    <button
+                      key={group.id}
+                      type="button"
+                      onClick={() => navigate({ search: `?group=${encodeURIComponent(group.id)}` })}
+                      className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-red-300 hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-red-100"
+                    >
+                      <GroupAvatar members={group.members} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-lg font-bold text-slate-900">{group.name}</span>
+                        <span className="block truncate text-sm text-slate-500">
+                          {group.members.length} trợ giảng · {group.members.map((m) => m.source).join(", ")}
+                        </span>
+                      </span>
+                      <FaArrowRight className="shrink-0 text-red-700 transition group-hover:translate-x-1" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">Môn học của bạn</h2>
+              <p className="mt-1 text-sm text-slate-500">{chatbots.length} học phần trong học kỳ này</p>
+            </div>
+            {chatbots.length > 6 && (
+              <div className="relative w-full max-w-xs">
+                <input
+                  type="search"
+                  aria-label="Tìm môn học"
+                  placeholder="Tìm môn học..."
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  className="h-11 w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3 text-sm outline-none focus:border-red-600 focus:ring-4 focus:ring-red-100"
+                />
+                <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              </div>
+            )}
           </div>
-          <div className="flex space-x-4">
+
+          {filteredChatbots.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center text-slate-500">Không tìm thấy môn học phù hợp.</div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredChatbots.map((chatbot) => (
+                <button
+                  key={chatbot.id}
+                  type="button"
+                  onClick={() => handleCourseSelect(chatbot)}
+                  className="group flex min-h-48 flex-col rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-red-300 hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-red-100"
+                >
+                  <span className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-red-50 text-red-700 transition group-hover:bg-red-700 group-hover:text-white">
+                    <FaBookOpen className="text-lg" />
+                  </span>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">{chatbot.source || chatbot.quizTopic}</span>
+                  <span className="mt-1 text-lg font-bold leading-snug text-slate-900">{chatbot.name || getChatbotLabel(chatbot)}</span>
+                  <span className="mt-auto flex items-center gap-2 pt-5 text-sm font-semibold text-red-700">Vào học <FaArrowRight className="transition group-hover:translate-x-1" /></span>
+                </button>
+              ))}
+            </div>
+          )}
+        </main>
+        <Footer />
+        {isCreatingGroup && (
+          <CreateGroupModal chatbots={chatbots} onClose={() => setIsCreatingGroup(false)} onCreated={handleGroupCreated} />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-[100dvh] bg-white">
+      {/* Main Section */}
+      <div className="flex min-h-0 flex-1 flex-col">
+        {/* Header */}
+        <div className="z-10 flex h-[68px] shrink-0 items-center justify-between border-b border-gray-100 bg-white/95 px-4 backdrop-blur sm:px-8">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-red-700">Trợ giảng AI PTIT</p>
+            <h2 className="truncate text-sm font-semibold text-gray-900 sm:text-base">{currentChat.name || getChatbotLabel(currentChat)}</h2>
+            <span className="sr-only">Mã môn {currentChat.source || currentChat.quizTopic}</span>
+          </div>
+          <div className="flex items-center">
             <button
-              onClick={() => setCurrentView("home")}
-              className={`p-3 rounded-full text-lg ${currentView === "home" ? "bg-blue-500 text-white" : "bg-gray-200 text-gray-600"} hover:bg-opacity-80 focus:outline-none transition-colors duration-200`}
-              title="Home"
+              type="button"
+              onClick={renderIntroduction}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+              title="Về trang chủ"
+              aria-label="Về trang chủ"
             >
-              <FaHome className="w-6 h-6" />
+              <FaHome className="h-4 w-4" />
             </button>
-            {/* <button
-              onClick={() => setCurrentView("chat")}
-              className={`p-3 rounded-full text-lg ${currentView === "chat" ? "bg-blue-500 text-white" : "bg-gray-200 text-gray-600"} hover:bg-opacity-80 focus:outline-none transition-colors duration-200`}
-              title="Chat"
-            >
-              <FaComment className="w-6 h-6" />
-            </button> */}
           </div>
         </div>
 
-        {/* Main Content */}
-        {currentView === "home" ? (
-          renderIntroduction()
-        ) : (
-          <UnifiedChatbot
-            chatbotConfig={currentChat}
-            isSpeakerActive={isSpeakerActive}
-            toggleSpeaker={toggleSpeaker}
-            speakText={speakText}
-            toggleSourcePopup={toggleSourcePopup}
-            isLoading={isLoading}
-            setIsLoading={setIsLoading}
-            messages={chatHistories[currentChat.id] || []}
-            onSendMessage={(newMessage) => handleSendMessage(currentChat.id, newMessage)}
-          />
-        )}
+        <UnifiedChatbot
+          chatbotConfig={currentChat}
+          isSpeakerActive={isSpeakerActive}
+          toggleSpeaker={toggleSpeaker}
+          speakText={speakText}
+          toggleSourcePopup={toggleSourcePopup}
+          isLoading={isLoading}
+          setIsLoading={setIsLoading}
+          messages={chatHistories[currentChat.id] || []}
+          onSendMessage={(newMessage) => handleSendMessage(currentChat.id, newMessage)}
+        />
       </div>
 
       {/* Source Popup */}
