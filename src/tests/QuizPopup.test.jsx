@@ -80,4 +80,22 @@ describe('Màn hình làm bài', () => {
     expect(submission).toMatchObject({ topic: 'FIA1402', chapter: '1', correct_answers: 1, questions: [{ is_correct: true }, { is_correct: false }] });
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
   });
+
+  it('ôn lại câu sai và không lưu lượt ôn', async () => {
+    vi.stubGlobal('localStorage', { getItem: vi.fn(() => 'token'), clear: vi.fn() });
+    global.fetch = vi.fn(async (url, options) => ({ ok: true, json: async () => options?.method === 'POST' ? { msg: 'ok' } : { questions: [
+      { question: 'Câu sai?', choices: ['Một', 'Hai'], correct_answer: 'Một', explanation: 'Vì là Một.' },
+    ] } }));
+    render(<QuizPopup isOpen onClose={vi.fn()} apiUrl="/questions" />);
+    await screen.findByText('Câu sai?');
+    fireEvent.click(screen.getByRole('radio', { name: 'B Hai' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }));
+    await screen.findByText('Kết quả: 0 / 1 câu đúng');
+    expect(screen.getByText('Vì là Một.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ôn lại 1 câu sai' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'A Một' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }));
+    expect(screen.getByText('Ôn tập: 1 / 1 câu đúng')).toBeInTheDocument();
+    expect(global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(1);
+  });
 });

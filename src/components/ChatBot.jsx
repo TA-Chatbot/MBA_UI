@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { FaHome, FaSearch, FaCalendarAlt, FaArrowRight, FaBookOpen, FaPlus } from "react-icons/fa";
+import { FaHome, FaSearch, FaCalendarAlt, FaArrowRight, FaBookOpen, FaPlus, FaComments } from "react-icons/fa";
 import UnifiedChatbot from "./UnifiedChatbot";
 import GroupChat, { CreateGroupModal, GroupAvatar } from "./GroupChat";
 import { API_ENDPOINTS } from '../config/api';
@@ -273,15 +273,14 @@ const ChatUI = () => {
               <h2 className="truncate text-sm font-semibold text-gray-900 sm:text-base">{currentGroup.name}</h2>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={renderIntroduction}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
-            title="Về trang chủ"
-            aria-label="Về trang chủ"
-          >
-            <FaHome className="h-4 w-4" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            <button type="button" onClick={() => navigate({ search: "" })} className="inline-flex h-10 w-10 items-center justify-center rounded-full text-gray-500 transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300" title="Quay lại tab nhắn tin" aria-label="Quay lại tab nhắn tin">
+              <FaComments className="h-4 w-4" />
+            </button>
+            <button type="button" onClick={renderIntroduction} className="inline-flex h-10 w-10 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300" title="Về trang chủ" aria-label="Về trang chủ">
+              <FaHome className="h-4 w-4" />
+            </button>
+          </div>
         </div>
         <GroupChat key={currentGroup.id} group={currentGroup} onDeleted={handleGroupDeleted} />
       </div>
@@ -407,22 +406,21 @@ const ChatUI = () => {
       {/* Main Section */}
       <div className="flex min-h-0 flex-1 flex-col">
         {/* Header */}
-        <div className="z-10 flex h-[68px] shrink-0 items-center justify-between border-b border-gray-100 bg-white/95 px-4 backdrop-blur sm:px-8">
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-red-700">Trợ giảng AI PTIT</p>
-            <h2 className="truncate text-sm font-semibold text-gray-900 sm:text-base">{currentChat.name || getChatbotLabel(currentChat)}</h2>
-            <span className="sr-only">Mã môn {currentChat.source || currentChat.quizTopic}</span>
-          </div>
-          <div className="flex items-center">
-            <button
-              type="button"
-              onClick={renderIntroduction}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
-              title="Về trang chủ"
-              aria-label="Về trang chủ"
-            >
-              <FaHome className="h-4 w-4" />
-            </button>
+        <div className="z-10 flex h-[68px] shrink-0 items-center border-b border-gray-100 bg-white/95 px-4 backdrop-blur sm:px-8">
+          <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3">
+            <div className="min-w-0 max-w-[min(100%,28rem)]">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-red-700">Trợ giảng AI PTIT</p>
+              <h2 className="truncate text-sm font-semibold text-gray-900 sm:text-base">{currentChat.name || getChatbotLabel(currentChat)}</h2>
+              <span className="sr-only">Mã môn {currentChat.source || currentChat.quizTopic}</span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <button type="button" onClick={() => navigate({ search: "" })} className="inline-flex h-10 w-10 items-center justify-center rounded-full text-gray-500 transition hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300" title="Quay lại tab nhắn tin" aria-label="Quay lại tab nhắn tin">
+                <FaComments className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={renderIntroduction} className="inline-flex h-10 w-10 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300" title="Về trang chủ" aria-label="Về trang chủ">
+                <FaHome className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
 
