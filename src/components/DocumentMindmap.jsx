@@ -3,6 +3,7 @@ import MindmapTreeView from "./MindmapTreeView";
 import { AgentJobProgress } from "./AgentJobUi";
 import { friendlyArtifactMessage, logArtifactFailure } from "../utils/artifactErrors";
 import { getArtifact, submitProfileJob, waitForJob } from "../services/agentModulesApi";
+import { fetchDocumentMindmap, publishDocumentMindmap } from "../services/documentApi";
 
 const storageKey = (documentId) => `document-mindmap-${documentId}`;
 
@@ -16,18 +17,37 @@ export default function DocumentMindmap({ documentId, workspaceId, name, onClose
   const [job, setJob] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [shared, setShared] = useState(false);
+  const [loading, setLoading] = useState(true);
   const controller = useRef(null);
+  const canGenerate = ["teacher", "admin"].includes(localStorage.getItem("user_role"));
+
+  async function share(artifactId) {
+    try {
+      await publishDocumentMindmap(documentId, artifactId);
+      setShared(true);
+      setError("");
+    } catch (failure) {
+      setError(`Đã tạo nhưng chưa chia sẻ được cho sinh viên: ${failure.message}`);
+    }
+  }
 
   useEffect(() => {
-    let artifactId = null;
-    try { artifactId = localStorage.getItem(storageKey(documentId)); } catch { /* ignore */ }
-    if (artifactId) {
-      getArtifact(artifactId).then(setArtifact).catch(() => {
-        try { localStorage.removeItem(storageKey(documentId)); } catch { /* ignore */ }
-      });
-    }
-    return () => controller.current?.abort();
-  }, [documentId]);
+    const loader = new AbortController();
+    (async () => {
+      // Bản giảng viên đã chia sẻ là bản sinh viên đang xem, nên luôn ưu tiên.
+      const published = await fetchDocumentMindmap(documentId, loader.signal).catch(() => null);
+      if (published) { setArtifact(published.artifact); setShared(true); return; }
+      let artifactId = null;
+      try { artifactId = canGenerate ? localStorage.getItem(storageKey(documentId)) : null; } catch { /* ignore */ }
+      if (artifactId) {
+        await getArtifact(artifactId).then(setArtifact).catch(() => {
+          try { localStorage.removeItem(storageKey(documentId)); } catch { /* ignore */ }
+        });
+      }
+    })().finally(() => { if (!loader.signal.aborted) setLoading(false); });
+    return () => { loader.abort(); controller.current?.abort(); };
+  }, [documentId, canGenerate]);
 
   async function generate() {
     controller.current?.abort();
@@ -56,6 +76,8 @@ export default function DocumentMindmap({ documentId, workspaceId, name, onClose
       }
       setArtifact(await getArtifact(artifactId));
       remember(documentId, artifactId);
+      setShared(false);
+      await share(artifactId);
     } catch (failure) {
       if (failure.name !== "AbortError") {
         logArtifactFailure(failure);
@@ -80,10 +102,15 @@ export default function DocumentMindmap({ documentId, workspaceId, name, onClose
         {busy && <AgentJobProgress job={job || { progress: 0 }} />}
         {error && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
         {output && <MindmapTreeView output={output} sources={output.evidence || artifact.evidence || []} title="Mindmap của tài liệu" />}
-        {!busy && (
-          <button type="button" onClick={generate} className="mt-4 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">
-            {output ? "Tạo lại" : "Tạo bản đồ tư duy"}
-          </button>
+        {!canGenerate && !loading && !output && <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-slate-500">Giảng viên chưa tạo bản đồ tư duy cho tài liệu này.</p>}
+        {canGenerate && !busy && !loading && (
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={generate} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">
+              {output ? "Tạo lại" : "Tạo bản đồ tư duy"}
+            </button>
+            {output && !shared && <button type="button" onClick={() => share(artifact.id)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:border-red-300">Chia sẻ cho sinh viên</button>}
+            {output && shared && <span className="text-sm text-emerald-700">Sinh viên của môn học đang xem bản này.</span>}
+          </div>
         )}
       </div>
     </div>

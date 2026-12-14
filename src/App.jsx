@@ -40,6 +40,7 @@ const AdminPerformance = lazy(() => import("./pages/AdminPerformance"));
 const AdminStudentAssignments = lazy(() => import("./pages/AdminStudentAssignments"));
 const DiscussionGeneratorPage = lazy(() => import("./pages/DiscussionGeneratorPage"));
 const DocumentViewerPage = lazy(() => import("./pages/DocumentViewerPage"));
+const MaterialsPage = lazy(() => import("./pages/MaterialsPage"));
 const TeachingScenarioPage = lazy(() => import("./pages/TeachingScenarioPage"));
 const ArgumentReviewPage = lazy(() => import("./pages/ArgumentReviewPage"));
 const RubricEvaluationPage = lazy(() => import("./pages/RubricEvaluationPage"));
@@ -119,6 +120,7 @@ function App() {
             <Route path="/admin/tickets" element={<AdminRoute><AdminTickets /></AdminRoute>} />
             <Route path="/admin/performance" element={<AdminRoute><AdminPerformance /></AdminRoute>} />
             <Route path="/admin/student-assignments" element={<AdminRoute><AdminStudentAssignments /></AdminRoute>} />
+            <Route path="/materials" element={<PrivateRoute><MaterialsPage /></PrivateRoute>} />
             <Route path="/document-viewer/:documentId" element={<PrivateRoute><DocumentViewerPage /></PrivateRoute>} />
             <Route path="/seminar" element={<PrivateRoute><SeminarPage /></PrivateRoute>} />
             <Route path="/admin/agents" element={<RoleRoute roles={["admin"]}><AgentCreatorPage /></RoleRoute>} />
