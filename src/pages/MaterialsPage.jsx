@@ -7,6 +7,7 @@ import MindmapTreeView from "../components/MindmapTreeView";
 import useAgentWorkspaces from "../hooks/useAgentWorkspaces";
 import {
   buildDocumentPreviewUrl,
+  fetchDocumentAutoMindmap,
   fetchDocumentMindmap,
   fetchDocumentStudySummary,
   fetchDocumentSummary,
@@ -111,10 +112,20 @@ function SectionSummaries({ documentId }) {
 }
 
 function Mindmap({ documentId }) {
-  const { loading, data, error } = useLoaded((signal) => fetchDocumentMindmap(documentId, signal), documentId);
-  if (loading) return <p role="status" className="text-slate-500">Đang tải bản đồ tư duy…</p>;
+  // A mindmap the teacher published wins; otherwise the one the AI drew from the study summary.
+  const { loading, data, error } = useLoaded(
+    async (signal) => (await fetchDocumentMindmap(documentId, signal)) || { auto: await fetchDocumentAutoMindmap(documentId, signal) },
+    documentId,
+  );
+  if (loading) return <p role="status" className="text-slate-500">Đang tải bản đồ tư duy (lần đầu có thể mất khoảng 1 phút)…</p>;
   if (error) return <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>;
-  if (!data) return <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-slate-500">Giảng viên chưa tạo bản đồ tư duy cho tài liệu này.</p>;
+  if (data.auto) {
+    if (!data.auto.mindmap) return <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-slate-500">Tài liệu này chưa có tóm tắt nên chưa có bản đồ tư duy.</p>;
+    return <>
+      <p className="mb-2 text-xs text-slate-500">Bản đồ tư duy tạo tự động từ tóm tắt</p>
+      <MindmapTreeView output={data.auto.mindmap} title="Bản đồ tư duy của tài liệu" />
+    </>;
+  }
   const output = data.artifact?.payload;
   return <MindmapTreeView output={output} sources={output?.evidence || data.artifact?.evidence || []} title="Bản đồ tư duy của tài liệu" />;
 }

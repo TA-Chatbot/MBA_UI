@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { downloadDocument, fetchDocumentStudySummary } from '../services/documentApi';
+import { downloadDocument, fetchDocumentAutoMindmap, fetchDocumentStudySummary } from '../services/documentApi';
 
 describe('downloadDocument', () => {
   beforeEach(() => {
@@ -42,5 +42,15 @@ describe('fetchDocumentStudySummary', () => {
     await settled;
     await vi.advanceTimersByTimeAsync(60000);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('the automatic mindmap waits the same way, since it builds the summary first', async () => {
+    global.fetch = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ mindmap: null }) });
+    const pending = fetchDocumentAutoMindmap(7);
+    await vi.advanceTimersByTimeAsync(5000);
+    await expect(pending).resolves.toEqual({ mindmap: null });
+    expect(fetch.mock.calls[1][0]).toMatch(/\/mba\/documents\/7\/auto-mindmap$/);
   });
 });

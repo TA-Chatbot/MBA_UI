@@ -13,12 +13,13 @@ vi.mock('../services/documentApi', () => ({
   fetchDocumentStudySummary: vi.fn(),
   regenerateDocumentStudySummary: vi.fn(),
   fetchDocumentMindmap: vi.fn(),
+  fetchDocumentAutoMindmap: vi.fn(),
   buildDocumentPreviewUrl: (id) => `/mini/document-viewer/${id}`,
 }));
 
 import MaterialsPage from '../pages/MaterialsPage';
 import {
-  fetchDocumentMindmap, fetchDocumentStudySummary, fetchDocumentSummary, listDocuments, regenerateDocumentStudySummary,
+  fetchDocumentAutoMindmap, fetchDocumentMindmap, fetchDocumentStudySummary, fetchDocumentSummary, listDocuments, regenerateDocumentStudySummary,
 } from '../services/documentApi';
 
 const documents = [
@@ -33,6 +34,10 @@ const STUDY = {
   sources: ['Chương 1.pdf'],
 };
 const HEADINGS = ['Mục tiêu học tập', 'Khái niệm cần nhớ', 'Luận điểm quan trọng', 'Ví dụ minh họa', 'Điểm dễ nhầm', 'Câu hỏi tự kiểm tra'];
+const AUTO_MINDMAP = { title: 'Chương 1.pdf', central_topic: 'Quản trị', evidence: [], nodes: [
+  { id: 'n0', parent_id: null, level: 0, label: 'Quản trị', description: 'Gốc' },
+  { id: 'n1', parent_id: 'n0', level: 1, label: 'Khái niệm cần nhớ', description: 'Nhánh tự động' },
+] };
 const sections = (count) => Array.from({ length: count }, (_, index) => ({ summary: `Nội dung phần ${index + 1}` }));
 
 describe('MaterialsPage', () => {
@@ -43,6 +48,7 @@ describe('MaterialsPage', () => {
     fetchDocumentStudySummary.mockResolvedValue({ document_id: 1, summary: STUDY, generated_at: '2026-12-14T00:00:00Z' });
     fetchDocumentSummary.mockResolvedValue({ sections: sections(3) });
     fetchDocumentMindmap.mockResolvedValue(null);
+    fetchDocumentAutoMindmap.mockResolvedValue({ document_id: 1, mindmap: AUTO_MINDMAP });
   });
 
   it('liệt kê tài liệu của môn theo tên và lọc bằng ô tìm', async () => {
@@ -116,8 +122,26 @@ describe('MaterialsPage', () => {
     render(<MaterialsPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Chương 1.pdf' }));
     expect(await screen.findByText('Tài liệu này chưa có tóm tắt.')).toBeInTheDocument();
+    fetchDocumentAutoMindmap.mockResolvedValue({ document_id: 1, mindmap: null });
     fireEvent.click(screen.getByRole('tab', { name: /Bản đồ tư duy/ }));
-    expect(await screen.findByText('Giảng viên chưa tạo bản đồ tư duy cho tài liệu này.')).toBeInTheDocument();
+    expect(await screen.findByText('Tài liệu này chưa có tóm tắt nên chưa có bản đồ tư duy.')).toBeInTheDocument();
+  });
+
+  it('chưa có mindmap giảng viên thì hiện bản tạo tự động từ tóm tắt', async () => {
+    render(<MaterialsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Chương 1.pdf' }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Bản đồ tư duy/ }));
+    expect(await screen.findByText('Nhánh tự động')).toBeInTheDocument();
+    expect(screen.getByText('Bản đồ tư duy tạo tự động từ tóm tắt')).toBeInTheDocument();
+    expect(fetchDocumentAutoMindmap).toHaveBeenCalledWith(1, expect.anything());
+  });
+
+  it('mindmap tự động lỗi thì hiện thông báo lỗi', async () => {
+    fetchDocumentAutoMindmap.mockRejectedValue(new Error('Không thể tạo bản đồ tư duy, vui lòng thử lại'));
+    render(<MaterialsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Chương 1.pdf' }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Bản đồ tư duy/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tạo bản đồ tư duy, vui lòng thử lại');
   });
 
   it('hiện bản đồ tư duy giảng viên đã chia sẻ', async () => {
@@ -130,5 +154,7 @@ describe('MaterialsPage', () => {
     fireEvent.click(await screen.findByRole('tab', { name: /Bản đồ tư duy/ }));
     expect(await screen.findByText('Hoạch định')).toBeInTheDocument();
     expect(fetchDocumentMindmap).toHaveBeenCalledWith(1, expect.anything());
+    expect(fetchDocumentAutoMindmap).not.toHaveBeenCalled();
+    expect(screen.queryByText('Bản đồ tư duy tạo tự động từ tóm tắt')).not.toBeInTheDocument();
   });
 });

@@ -44,17 +44,25 @@ function wait(ms, signal) {
   });
 }
 
-export async function fetchDocumentStudySummary(documentId, signal) {
-  // 503: another reader's request is generating this summary; ask again for up to ~5 minutes.
+// 503: another reader's request is already generating it with the AI; ask again for up to ~5 minutes.
+async function fetchGenerated(url, signal, fallback) {
   for (let attempt = 0; ; attempt += 1) {
-    const response = await fetch(API_ENDPOINTS.DOCUMENT_STUDY_SUMMARY(documentId), { headers: authHeaders({ Accept: "application/json" }), signal });
+    const response = await fetch(url, { headers: authHeaders({ Accept: "application/json" }), signal });
     if (response.status === 503 && attempt < 60) {
       await wait(5000, signal);
       continue;
     }
-    if (!response.ok) throw await responseError(response, "Không thể tạo tóm tắt tài liệu");
+    if (!response.ok) throw await responseError(response, fallback);
     return response.json();
   }
+}
+
+export function fetchDocumentStudySummary(documentId, signal) {
+  return fetchGenerated(API_ENDPOINTS.DOCUMENT_STUDY_SUMMARY(documentId), signal, "Không thể tạo tóm tắt tài liệu");
+}
+
+export function fetchDocumentAutoMindmap(documentId, signal) {
+  return fetchGenerated(API_ENDPOINTS.DOCUMENT_AUTO_MINDMAP(documentId), signal, "Không thể tạo bản đồ tư duy");
 }
 
 export async function regenerateDocumentStudySummary(documentId) {
