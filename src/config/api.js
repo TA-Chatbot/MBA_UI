@@ -53,6 +53,8 @@ export const API_ENDPOINTS = {
   DOCUMENT_OPTIONS: (source) =>
     `${AUTH_MINI_BASE}/mba/documents?workspace_id=${encodeURIComponent(source)}`,
   DOCUMENT_METADATA: (documentId) => `${AUTH_MINI_BASE}/mba/documents/${documentId}`,
+  DOCUMENT_SUMMARY: (documentId) => `${AUTH_MINI_BASE}/mba/documents/${documentId}/summary`,
+  DOCUMENT_MINDMAP: (documentId) => `${AUTH_MINI_BASE}/mba/documents/${documentId}/mindmap`,
   DOCUMENT_FILE: (documentId, disposition = 'inline') =>
     `${AUTH_MINI_BASE}/mba/documents/${documentId}/file?disposition=${encodeURIComponent(disposition)}`,
 

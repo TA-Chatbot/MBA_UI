@@ -23,6 +23,36 @@ export async function fetchDocumentMetadata(documentId, signal) {
   return response.json();
 }
 
+export async function listDocuments(workspaceId, signal) {
+  const response = await fetch(API_ENDPOINTS.DOCUMENT_OPTIONS(workspaceId), { headers: authHeaders({ Accept: "application/json" }), signal });
+  if (!response.ok) throw await responseError(response, "Không thể tải danh sách tài liệu");
+  return (await response.json()).files || [];
+}
+
+export async function fetchDocumentSummary(documentId, signal) {
+  const response = await fetch(API_ENDPOINTS.DOCUMENT_SUMMARY(documentId), { headers: authHeaders({ Accept: "application/json" }), signal });
+  if (!response.ok) throw await responseError(response, "Không thể tải tóm tắt tài liệu");
+  return response.json();
+}
+
+// null khi giảng viên chưa chia sẻ bản đồ tư duy cho tài liệu này.
+export async function fetchDocumentMindmap(documentId, signal) {
+  const response = await fetch(API_ENDPOINTS.DOCUMENT_MINDMAP(documentId), { headers: authHeaders({ Accept: "application/json" }), signal });
+  if (response.status === 404) return null;
+  if (!response.ok) throw await responseError(response, "Không thể tải bản đồ tư duy");
+  return response.json();
+}
+
+export async function publishDocumentMindmap(documentId, artifactId) {
+  const response = await fetch(API_ENDPOINTS.DOCUMENT_MINDMAP(documentId), {
+    method: "PUT",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ artifact_id: artifactId }),
+  });
+  if (!response.ok) throw await responseError(response, "Không thể chia sẻ bản đồ tư duy");
+  return response.json();
+}
+
 export async function fetchDocumentBlob(documentId, disposition = "inline", signal) {
   const response = await fetch(API_ENDPOINTS.DOCUMENT_FILE(documentId, disposition), {
     headers: authHeaders(),

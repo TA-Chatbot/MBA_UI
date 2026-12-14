@@ -24,7 +24,9 @@ import {
   FaTicketAlt,
   FaStar,
   FaTachometerAlt,
-  FaFileExcel
+  FaFileExcel,
+  FaProjectDiagram,
+  FaBookOpen
 } from "react-icons/fa";
 import { Bell } from "lucide-react";
 import { isTokenValid, clearAuthData } from "../utils/auth";
@@ -266,6 +268,13 @@ const Navbar = () => {
                 >
                   <FaRobot className="mr-1 text-sm" /> Hoạt động
                 </a>
+                <a
+                  href="/mini/materials"
+                  className="text-gray-700 hover:text-pink-600 hover:bg-pink-50 transition-all duration-200 flex items-center px-2 py-2 rounded-lg font-medium"
+                  style={{ whiteSpace: 'nowrap' }}
+                >
+                  <FaBookOpen className="mr-1 text-sm" /> Học liệu
+                </a>
                 {!isAdmin && (
                   <a
                     href="/mini/tickets"
@@ -382,6 +391,13 @@ const Navbar = () => {
                             onClick={() => setIsAdminDropdownOpen(false)}
                           >
                             <FaFileAlt className="mr-2 text-sm inline" /> Quản lý File
+                          </a>
+                          <a
+                            href="/mini/teacher/mindmap"
+                            className="block px-4 py-2 text-sm text-gray-700 hover:bg-red-50 hover:text-red-600 transition-all duration-200"
+                            onClick={() => setIsAdminDropdownOpen(false)}
+                          >
+                            <FaProjectDiagram className="mr-2 text-sm inline" /> Bản đồ tư duy
                           </a>
                           <a
                             href="/mini/questions"
@@ -594,6 +610,14 @@ const Navbar = () => {
                         <FaRobot className="mr-3 text-sm" />
                         Hoạt động
                       </a>
+                      <a
+                        href="/mini/materials"
+                        className="flex items-center px-4 py-3 text-gray-700 hover:bg-pink-50 hover:text-pink-600 rounded-lg transition-all duration-200"
+                        onClick={() => setIsMenuOpen(false)}
+                      >
+                        <FaBookOpen className="mr-3 text-sm" />
+                        Học liệu
+                      </a>
 
                       {/* Show "Hỗ trợ" for non-admin users only (admins have "Quản lý Hỗ trợ" in dropdown) */}
                       {!isAdmin && (
@@ -728,6 +752,14 @@ const Navbar = () => {
                           >
                             <FaFileAlt className="mr-3 text-sm" />
                             Quản lý File
+                          </a>
+                          <a
+                            href="/mini/teacher/mindmap"
+                            className="flex items-center px-4 py-3 text-gray-700 hover:bg-red-50 hover:text-red-600 rounded-lg transition-all duration-200"
+                            onClick={() => setIsMenuOpen(false)}
+                          >
+                            <FaProjectDiagram className="mr-3 text-sm" />
+                            Bản đồ tư duy
                           </a>
                           <a
                             href="/mini/questions"
