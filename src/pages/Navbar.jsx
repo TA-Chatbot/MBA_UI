@@ -1,5 +1,5 @@
 // Navbar.jsx
-import React, { useState, useEffect, useCallback, memo } from "react";
+import React, { useState, useEffect, useCallback, useRef, memo } from "react";
 import {
   FaRobot,
   FaBars,
@@ -173,15 +173,40 @@ const Navbar = () => {
     </a>;
   };
 
+  // Thanh ngang chỉ hiện khi thật sự đủ chỗ (số mục khác nhau theo vai trò); không thì dùng menu ☰.
+  const navRef = useRef(null);
+  const logoRef = useRef(null);
+  const linksRef = useRef(null);
+  const actionsRef = useRef(null);
+  const [isCompact, setIsCompact] = useState(false);
+  useEffect(() => {
+    if (!isLoggedIn || typeof ResizeObserver === "undefined") { setIsCompact(false); return undefined; }
+    const measure = () => {
+      const nav = navRef.current;
+      if (!nav || !linksRef.current || !actionsRef.current) return;
+      const style = window.getComputedStyle(nav);
+      const available = nav.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      // 48 = khoảng cách logo–menu (ml-6) và menu–nút bên phải.
+      const needed = logoRef.current.offsetWidth + linksRef.current.scrollWidth + actionsRef.current.scrollWidth + 48;
+      setIsCompact(needed > available);
+    };
+    const observer = new ResizeObserver(measure);
+    [navRef, linksRef, actionsRef].forEach((ref) => ref.current && observer.observe(ref.current));
+    measure();
+    return () => observer.disconnect();
+  }, [isLoggedIn, isAdmin, isTeacher]);
+  // Khi thu gọn vẫn giữ trong DOM (ẩn) để đo lại lúc màn hình rộng ra.
+  const offscreen = "invisible absolute left-0 top-0 flex w-max whitespace-nowrap pointer-events-none";
+
   return (
     <>
       <header
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${isScrolled ? "bg-white/95 backdrop-blur-md shadow-lg border-b border-gray-200" : "bg-white/90 backdrop-blur-sm"
           }`}
       >
-        <nav className="container mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+        <nav ref={navRef} className="relative w-full px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
           <div className="flex items-center flex-shrink-0">
-            <a href="/mini/" className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center">
+            <a ref={logoRef} href="/mini/" className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center">
               <div className="w-8 h-8 bg-red-600 rounded-lg flex items-center justify-center mr-2 sm:mr-3 flex-shrink-0">
                 <FaRobot className="text-white text-lg" />
               </div>
@@ -190,7 +215,7 @@ const Navbar = () => {
 
             {/* Desktop Menu - Only show if logged in */}
             {isLoggedIn && (
-              <div className="hidden lg:flex items-center space-x-1 ml-6">
+              <div ref={linksRef} className={isCompact ? offscreen : "flex w-max items-center space-x-1 ml-6 whitespace-nowrap"}>
                 <a
                   href="/mini/"
                   className="text-gray-700 hover:text-red-600 hover:bg-red-50 transition-all duration-200 flex items-center px-2 py-2 rounded-lg font-medium"
@@ -433,7 +458,7 @@ const Navbar = () => {
           </div>
 
           {/* Desktop Auth Buttons */}
-          <div className="hidden md:flex items-center space-x-2">
+          <div ref={actionsRef} className={!isLoggedIn ? "hidden md:flex items-center space-x-2" : isCompact ? offscreen : "flex shrink-0 items-center space-x-2 whitespace-nowrap"}>
             {!isLoggedIn ? (
               <>
                 <a
@@ -445,7 +470,6 @@ const Navbar = () => {
               </>
             ) : (
               <>
-                <div className="lg:hidden">{examNav()}</div>
                 <AcademicTermSelector />
                 <a
                   href="/mini/account"
@@ -463,9 +487,11 @@ const Navbar = () => {
             )}
           </div>
 
+          {isCompact && showExamNotifications && <div className="ml-auto mr-2">{examNav()}</div>}
+
           {/* Mobile Menu Button */}
           <button
-            className="md:hidden text-gray-900 hover:text-red-600 focus:outline-none p-2 rounded-lg hover:bg-gray-100 transition-all"
+            className={`${isCompact ? "" : "md:hidden "}text-gray-900 hover:text-red-600 focus:outline-none p-2 rounded-lg hover:bg-gray-100 transition-all`}
             onClick={() => setIsMenuOpen(!isMenuOpen)}
             aria-label="Toggle menu"
           >
@@ -476,12 +502,12 @@ const Navbar = () => {
 
       {/* Mobile Menu */}
       {isMenuOpen && (
-        <div className="fixed inset-0 z-40 md:hidden">
+        <div className={`fixed inset-0 z-[60] ${isCompact ? "" : "md:hidden"}`}>
           {/* Backdrop */}
           <div className="fixed inset-0 bg-black/20 backdrop-blur-sm" onClick={() => setIsMenuOpen(false)}></div>
 
           {/* Menu Panel */}
-          <div className="fixed right-0 top-0 h-full w-80 bg-white shadow-xl transform transition-transform duration-300">
+          <div className="fixed right-0 top-0 h-full w-80 max-w-full bg-white shadow-xl transform transition-transform duration-300">
             <div className="flex flex-col h-full">
               {/* Header */}
               <div className="flex items-center justify-between p-4 border-b border-gray-200">
