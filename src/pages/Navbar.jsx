@@ -1,5 +1,5 @@
 // Navbar.jsx
-import React, { useState, useEffect, useCallback, useRef, memo } from "react";
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, memo } from "react";
 import {
   FaRobot,
   FaBars,
@@ -181,7 +181,7 @@ const Navbar = () => {
   const linksRef = useRef(null);
   const actionsRef = useRef(null);
   const [isCompact, setIsCompact] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isLoggedIn || typeof ResizeObserver === "undefined") { setIsCompact(false); return undefined; }
     const measure = () => {
       const nav = navRef.current;
@@ -198,7 +198,7 @@ const Navbar = () => {
     return () => observer.disconnect();
   }, [isLoggedIn, isAdmin, isTeacher]);
   // Khi thu gọn vẫn giữ trong DOM (ẩn) để đo lại lúc màn hình rộng ra.
-  const offscreen = "invisible absolute left-0 top-0 flex w-max whitespace-nowrap pointer-events-none";
+  const offscreen = "invisible absolute left-0 top-0 flex w-max whitespace-nowrap pointer-events-none [&_*]:!transition-none";
 
   return (
     <>
