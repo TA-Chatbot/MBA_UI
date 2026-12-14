@@ -35,6 +35,45 @@ export async function fetchDocumentSummary(documentId, signal) {
   return response.json();
 }
 
+function wait(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const abort = () => { clearTimeout(timer); reject(new DOMException("Aborted", "AbortError")); };
+    const timer = setTimeout(() => { signal?.removeEventListener("abort", abort); resolve(); }, ms);
+    if (signal?.aborted) abort();
+    else signal?.addEventListener("abort", abort, { once: true });
+  });
+}
+
+// 503: another reader's request is already generating it with the AI; ask again for up to ~5 minutes.
+async function fetchGenerated(url, signal, fallback) {
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetch(url, { headers: authHeaders({ Accept: "application/json" }), signal });
+    if (response.status === 503 && attempt < 60) {
+      await wait(5000, signal);
+      continue;
+    }
+    if (!response.ok) throw await responseError(response, fallback);
+    return response.json();
+  }
+}
+
+export function fetchDocumentStudySummary(documentId, signal) {
+  return fetchGenerated(API_ENDPOINTS.DOCUMENT_STUDY_SUMMARY(documentId), signal, "Không thể tạo tóm tắt tài liệu");
+}
+
+export function fetchDocumentAutoMindmap(documentId, signal) {
+  return fetchGenerated(API_ENDPOINTS.DOCUMENT_AUTO_MINDMAP(documentId), signal, "Không thể tạo bản đồ tư duy");
+}
+
+export async function regenerateDocumentStudySummary(documentId) {
+  const response = await fetch(`${API_ENDPOINTS.DOCUMENT_STUDY_SUMMARY(documentId)}/regenerate`, {
+    method: "POST",
+    headers: authHeaders({ Accept: "application/json" }),
+  });
+  if (!response.ok) throw await responseError(response, "Không thể tạo lại tóm tắt");
+  return response.json();
+}
+
 // null khi giảng viên chưa chia sẻ bản đồ tư duy cho tài liệu này.
 export async function fetchDocumentMindmap(documentId, signal) {
   const response = await fetch(API_ENDPOINTS.DOCUMENT_MINDMAP(documentId), { headers: authHeaders({ Accept: "application/json" }), signal });
