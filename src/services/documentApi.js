@@ -35,10 +35,26 @@ export async function fetchDocumentSummary(documentId, signal) {
   return response.json();
 }
 
+function wait(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const abort = () => { clearTimeout(timer); reject(new DOMException("Aborted", "AbortError")); };
+    const timer = setTimeout(() => { signal?.removeEventListener("abort", abort); resolve(); }, ms);
+    if (signal?.aborted) abort();
+    else signal?.addEventListener("abort", abort, { once: true });
+  });
+}
+
 export async function fetchDocumentStudySummary(documentId, signal) {
-  const response = await fetch(API_ENDPOINTS.DOCUMENT_STUDY_SUMMARY(documentId), { headers: authHeaders({ Accept: "application/json" }), signal });
-  if (!response.ok) throw await responseError(response, "Không thể tạo tóm tắt tài liệu");
-  return response.json();
+  // 503: another reader's request is generating this summary; ask again for up to ~5 minutes.
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetch(API_ENDPOINTS.DOCUMENT_STUDY_SUMMARY(documentId), { headers: authHeaders({ Accept: "application/json" }), signal });
+    if (response.status === 503 && attempt < 60) {
+      await wait(5000, signal);
+      continue;
+    }
+    if (!response.ok) throw await responseError(response, "Không thể tạo tóm tắt tài liệu");
+    return response.json();
+  }
 }
 
 export async function regenerateDocumentStudySummary(documentId) {
