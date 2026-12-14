@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Bell, BookOpen, CalendarDays, CheckCircle2, ClipboardCheck, ClipboardList, Clock3, Info, LockKeyhole, PlayCircle, Send, UserRound, Users } from 'lucide-react';
 import Navbar from './Navbar';
+import GradedQuestion, { OUTCOMES, outcomeOf } from '../components/GradedQuestion';
 import { examDate, examRequest, EXAM_READ_EVENT, studentExams } from '../services/examsApi';
 import './Exams.css';
 
@@ -102,18 +103,43 @@ function QuestionRunner({ attempt, index, setIndex, seconds, busy, onAnswer, onS
 }
 
 function ResultView({ result, changeAttempt }) {
+  const [filter, setFilter] = useState('all');
+  const items = result.questions.map((question, index) => ({ question, number: index + 1, outcome: outcomeOf(question) }));
+  const count = (key) => key === 'all' ? items.length : items.filter((item) => item.outcome === key).length;
+  const shown = filter === 'all' ? items : items.filter((item) => item.outcome === filter);
+  const jump = (number) => {
+    setFilter('all');
+    window.requestAnimationFrame(() => {
+      const target = document.getElementById(`result-question-${number}`);
+      target?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      target?.focus({ preventScroll: true });
+    });
+  };
   return <section className="exam-card exam-result">
     <div className="exam-heading-row"><h2><CheckCircle2 /> Kết quả bài kiểm tra</h2>
       {result.attempts.length > 1 && <label>Lượt làm <select value={result.number} onChange={(event) => changeAttempt(event.target.value)}>
         {result.attempts.map((number) => <option value={number} key={number}>Lượt {number}</option>)}
       </select></label>}
     </div>
-    <p className="exam-score">{result.score.toLocaleString('vi-VN')}<small>/10</small></p>
-    <p>{result.correct}/{result.questions.length} câu đúng</p>
-    <ol className="exam-review">{result.questions.map((question, index) => <li key={index}>
-      <strong>{index + 1}. {question.text}</strong><p>Bạn chọn: {question.choices[question.answer] ?? 'Bỏ trống'}</p>
-      <p className="exam-correct">Đáp án đúng: {question.choices[question.correct]}</p>
-    </li>)}</ol>
+    <div className="exam-result-summary">
+      <div className="exam-score-ring" style={{ background: `conic-gradient(#cf1924 ${result.score * 10}%, #eef1f6 0)` }}>
+        <p className="exam-score">{result.score.toLocaleString('vi-VN')}<small>/10</small></p>
+      </div>
+      <div>
+        <p className="exam-result-headline">{result.correct}/{result.questions.length} câu đúng</p>
+        <dl className="exam-result-counts">{Object.entries(OUTCOMES).map(([key, { label, icon: Icon }]) =>
+          <div key={key} className={`exam-count-${key}`}><dt><Icon aria-hidden="true" />{label}</dt><dd>{count(key)}</dd></div>)}</dl>
+      </div>
+    </div>
+    <div className="exam-question-map" role="group" aria-label="Đi đến câu hỏi">{items.map(({ number, outcome }) =>
+      <button type="button" key={number} className={`exam-count-${outcome}`} aria-label={`Câu ${number}: ${OUTCOMES[outcome].label}`} onClick={() => jump(number)}>
+        {number}<span aria-hidden="true">{OUTCOMES[outcome].mark}</span>
+      </button>)}</div>
+    <div className="exam-filter" role="group" aria-label="Lọc câu hỏi">{[['all', 'Tất cả'], ...Object.entries(OUTCOMES).map(([key, { label }]) => [key, label])].map(([key, label]) =>
+      <button type="button" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}<span>{count(key)}</span></button>)}</div>
+    {shown.length ? <ol className="exam-preview-list">{shown.map(({ question, number }) =>
+      <GradedQuestion key={number} id={`result-question-${number}`} number={number} question={question} who="Bạn" />)}</ol>
+      : <p className="exam-empty">Không có câu nào trong mục này.</p>}
   </section>;
 }
 

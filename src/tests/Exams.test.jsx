@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import ManageExams from '../pages/ManageExams';
+import ExamSubmissions from '../components/ExamSubmissions';
 import { ExamInbox, StudentExam } from '../pages/StudentExams';
 
 vi.mock('../pages/Navbar', () => ({ default: () => null }));
@@ -21,6 +22,12 @@ const details = {
   server_now: '2026-12-18T04:00:00Z', status: 'open', single_attempt: true, unread: true,
 };
 
+const openCreate = async () => {
+  const create = await screen.findByRole('button', { name: 'Tạo bài kiểm tra' });
+  await waitFor(() => expect(create).toBeEnabled());
+  fireEvent.click(create);
+};
+
 it('tạo và xem bộ đề trước khi giao bài', async () => {
   const request = vi.fn(async (url, init) => {
     const path = String(url);
@@ -34,6 +41,7 @@ it('tạo và xem bộ đề trước khi giao bài', async () => {
   });
   vi.stubGlobal('fetch', request);
   render(<MemoryRouter future={routerOptions}><ManageExams /></MemoryRouter>);
+  await openCreate();
   fireEvent.change(await screen.findByLabelText(/Tên bài kiểm tra/), { target: { value: details.title } });
   fireEvent.change(screen.getByLabelText(/Môn học/), { target: { value: 'WEB' } });
   fireEvent.click(screen.getByText('Chọn lớp áp dụng'));
@@ -67,6 +75,7 @@ it('lưu bản nháp với câu hỏi tải từ Excel và câu hỏi nhập tay
   });
   vi.stubGlobal('fetch', request);
   render(<MemoryRouter future={routerOptions}><ManageExams /></MemoryRouter>);
+  await openCreate();
   fireEvent.change(await screen.findByLabelText(/Tên bài kiểm tra/), { target: { value: 'Đề tự soạn' } });
   fireEvent.change(screen.getByLabelText(/Môn học/), { target: { value: 'WEB' } });
   expect(await screen.findByText('Ngân hàng hiện chưa chia chương cho bộ đề.')).toBeInTheDocument();
@@ -196,7 +205,7 @@ it('lọc bảng điểm theo lớp và xem câu sai của lượt đã chốt',
   fireEvent.change(await screen.findByLabelText('Lọc theo lớp'), { target: { value: 'CLC K48A' } });
   expect(screen.queryByText('Sinh viên B')).not.toBeInTheDocument();
   expect(screen.getByText('4,5')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Xem câu sai của Sinh viên A' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Xem bài làm của Sinh viên A' }));
   expect(await screen.findByText('Câu 1. Phân tích dữ liệu?')).toBeInTheDocument();
   expect(screen.getByText('Sinh viên bỏ trống câu này.')).toBeInTheDocument();
   expect(request.mock.calls.some(([url]) => String(url).includes('submission-detail?username=sv1'))).toBe(true);
@@ -240,8 +249,8 @@ it('sao chép đề đã giao, giữ câu hỏi và yêu cầu chọn lại lớ
   });
   vi.stubGlobal('fetch', request);
   render(<MemoryRouter future={routerOptions}><ManageExams /></MemoryRouter>);
-  expect(await screen.findByText('Đã giao cho lớp L1')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Đã giao bài' })).toBeDisabled();
+  expect(await screen.findByRole('cell', { name: 'L1' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Giao bài cho lớp' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Sao chép và chỉnh sửa đề này' }));
   expect(await screen.findByDisplayValue('Nội dung gốc')).toBeInTheDocument();
   expect(screen.getByText('Chọn lớp áp dụng')).toBeInTheDocument();
@@ -279,9 +288,8 @@ it('gộp lần giao vào khung bộ đề và giữ đủ thao tác', async () 
   render(<MemoryRouter future={routerOptions}><ManageExams /></MemoryRouter>);
   expect(await screen.findByText('Đề gốc')).toBeInTheDocument();
   const list = screen.getByRole('heading', { name: 'Bài kiểm tra của tôi' }).closest('section');
-  const cards = within(list).getAllByRole('listitem');
-  expect(cards).toHaveLength(1);
-  expect(within(list).getByText('Đã giao cho lớp Lớp chung (chưa phân lớp)')).toBeInTheDocument();
+  expect(within(list).getAllByRole('rowheader')).toHaveLength(1);
+  expect(within(list).getByRole('cell', { name: 'Lớp chung' })).toBeInTheDocument();
   expect(within(list).getByRole('button', { name: 'Xem bài nộp' })).toBeInTheDocument();
   expect(within(list).getByRole('button', { name: 'Xem bộ đề' })).toBeInTheDocument();
   expect(within(list).getByRole('button', { name: 'Sao chép và chỉnh sửa đề này' })).toBeInTheDocument();
@@ -299,9 +307,73 @@ it('các bộ đề đã giao có cùng các thao tác dù được tạo theo c
   render(<MemoryRouter future={routerOptions}><ManageExams /></MemoryRouter>);
   await screen.findByText('Đề mới');
   const list = screen.getByRole('heading', { name: 'Bài kiểm tra của tôi' }).closest('section');
-  const cards = within(list).getAllByRole('listitem');
-  expect(cards).toHaveLength(2);
-  const buttons = (card) => within(card).getAllByRole('button').map((button) => button.textContent.trim());
-  expect(buttons(cards[0])).toEqual(buttons(cards[1]));
-  expect(buttons(cards[0])).toEqual(['Xem bài nộp', 'Xem bộ đề', 'Đã giao bài', 'Sao chép và chỉnh sửa đề này', 'Sửa lịch làm bài', 'Chia sẻ đề', 'Xóa']);
+  const actions = (title) => within(within(list).getByRole('button', { name: `Xóa bộ đề ${title}` }).closest('tr'))
+    .getAllByRole('button').map((button) => button.getAttribute('aria-label').replace(title, ''));
+  expect(actions('Đề mới')).toEqual(actions('Đề cũ'));
+  expect(actions('Đề mới')).toEqual(['Xem bộ đề', 'Xem bài nộp', 'Sửa lịch làm bài', 'Sao chép và chỉnh sửa đề này', 'Chia sẻ đề', 'Xóa bộ đề ']);
+});
+
+it('hiện người tạo và từng lần giao mà không cần mở thêm', async () => {
+  const parent = { ...details, id: 'bank', title: 'Đề gốc', teacher_name: 'Cô Lan', topic: 'WEB', status: 'draft', prepared: true, classes: ['L1', 'L2'], assigned_classes: ['L1', 'L2'] };
+  const delivery = (id, name) => ({ ...parent, id, status: 'published', assignment_of: 'bank', classes: [name], assigned_classes: undefined,
+    opens_at: '2099-12-18T03:30:00Z', closes_at: '2099-12-20T03:30:00Z', student_count: 5, completed_count: 2, in_progress_count: 1 });
+  vi.stubGlobal('fetch', vi.fn(async (url) => String(url).endsWith('/options') ? response({ courses: [] }) : response([delivery('a', 'L1'), delivery('b', 'L2'), parent])));
+  render(<MemoryRouter future={routerOptions}><ManageExams /></MemoryRouter>);
+  expect(await screen.findByText('Người tạo: Cô Lan')).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: 'Xem bài nộp' })).toHaveLength(2);
+  expect(screen.getAllByRole('button', { name: 'Sửa lịch làm bài' })).toHaveLength(2);
+  expect(screen.getAllByRole('cell', { name: '3 / 5' })).toHaveLength(2);
+});
+
+it('hiển thị số liệu tham gia và lọc theo tab', async () => {
+  const published = { ...details, id: 'p', title: 'Đang mở', topic: 'WEB', status: 'published', classes: ['L1'], opens_at: '2020-01-01T00:00:00Z',
+    closes_at: '2099-12-20T03:30:00Z', student_count: 10, completed_count: 6, in_progress_count: 1 };
+  const draft = { ...details, id: 'd', title: 'Chưa giao', topic: 'WEB', status: 'draft', classes: [], student_count: 0 };
+  vi.stubGlobal('fetch', vi.fn(async (url) => String(url).endsWith('/options') ? response({ courses: [] }) : response([published, draft])));
+  render(<MemoryRouter future={routerOptions}><ManageExams /></MemoryRouter>);
+  expect(await screen.findByText('7 / 10')).toBeInTheDocument();
+  expect(screen.getByText('(60%)')).toBeInTheDocument();
+  expect(screen.getByText('(30%)')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Nháp (1)' }));
+  expect(screen.getByRole('rowheader', { name: /Chưa giao/ })).toBeInTheDocument();
+  expect(screen.queryByRole('rowheader', { name: /Đang mở/ })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Tìm kiếm bài kiểm tra'), { target: { value: 'không có' } });
+  expect(screen.getByText('Không có bài kiểm tra phù hợp bộ lọc.')).toBeInTheDocument();
+});
+
+it('xếp bài nộp theo thứ tự đã nộp, đang làm, chưa làm', () => {
+  const student = (name, attempts, submitted_at) => ({ username: name, name, class_name: 'L1', attempts, submitted_at });
+  const students = [student('Chưa', 0, null), student('Đang', 1, null), student('Nộp', 1, '2026-12-18T03:30:00Z')];
+  render(<ExamSubmissions report={{ exam: { id: 'x' }, students }} onRefresh={() => {}} />);
+  expect(screen.getAllByRole('rowheader').map((cell) => cell.firstChild.textContent)).toEqual(['Nộp', 'Đang', 'Chưa']);
+});
+
+it('mở bài làm đầy đủ của sinh viên trong cửa sổ riêng và chỉ đóng cửa sổ đó', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => response({ number: 1, attempts: [1], correct: 1, total: 2, score: 5, submitted_at: '2026-12-18T03:30:00Z',
+    missed_questions: [], questions: [{ text: 'Câu một', choices: ['Đúng', 'Sai'], correct: 0, answer: 0 }, { text: 'Câu hai', choices: ['Ba', 'Bốn'], correct: 0, answer: 1 }] })));
+  const students = [{ username: 'sv1', name: 'Sinh viên A', class_name: 'L1', attempts: 1, graded_attempt: 1, submitted_at: '2026-12-18T03:30:00Z', score: 5 }];
+  render(<ExamSubmissions report={{ exam: { id: 'x' }, students }} onRefresh={() => {}} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Xem bài làm của Sinh viên A' }));
+  const modal = screen.getByRole('dialog', { name: 'Bài làm của Sinh viên A' });
+  expect(await within(modal).findByText('Câu một')).toBeInTheDocument();
+  expect(within(modal).getByText('Sinh viên chọn · Đúng')).toBeInTheDocument();
+  expect(within(modal).getByText('Sinh viên chọn · Sai')).toBeInTheDocument();
+  fireEvent.click(within(modal).getByRole('button', { name: 'Đóng cửa sổ' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('rowheader')).toBeInTheDocument();
+});
+
+it('tách đề tự tạo với đề được giảng viên khác chia sẻ', async () => {
+  const mine = { ...details, id: 'mine', title: 'Đề của tôi', topic: 'WEB', status: 'draft', shared_by: null };
+  const received = { ...details, id: 'got', title: 'Đề được gửi', topic: 'WEB', status: 'draft', shared_by: 'Cô Lan' };
+  vi.stubGlobal('fetch', vi.fn(async (url) => String(url).endsWith('/options') ? response({ courses: [] }) : response([mine, received])));
+  render(<MemoryRouter future={routerOptions}><ManageExams /></MemoryRouter>);
+  const titles = () => screen.getAllByRole('rowheader').map((cell) => cell.firstChild.textContent);
+  fireEvent.click(await screen.findByRole('button', { name: 'Được chia sẻ (1)' }));
+  expect(titles()).toEqual(['Đề được gửi']);
+  expect(screen.getByRole('button', { name: 'Tất cả (1)' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Tôi tạo (1)' }));
+  expect(titles()).toEqual(['Đề của tôi']);
+  fireEvent.click(screen.getByRole('button', { name: 'Mọi đề (2)' }));
+  expect(titles()).toHaveLength(2);
 });

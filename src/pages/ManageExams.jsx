@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BellRing, ClipboardCheck, Clock3, LockKeyhole, Plus, Save, Send, Share2, Trash2 } from 'lucide-react';
+import { ArrowLeft, BellRing, Clock3, LockKeyhole, Plus, Save, Send, Trash2 } from 'lucide-react';
+import ExamDashboard from '../components/ExamDashboard';
 import ExamQuestionEditor from '../components/ExamQuestionEditor';
 import ExamSubmissions from '../components/ExamSubmissions';
 import ExamAssignmentPanel from '../components/ExamAssignmentPanel';
 import ExamModal from '../components/ExamModal';
 import Navbar from './Navbar';
 import { getEffectiveAcademicTerm, getLatestAcademicTerm, TERM_EVENT } from '../config/academicTerm';
-import { examDate, examRequest, teacherExams } from '../services/examsApi';
+import { examRequest, teacherExams } from '../services/examsApi';
 import './Exams.css';
 
 const INITIAL = {
@@ -24,74 +25,6 @@ const rules = [
   'Tự chốt các câu đã lưu khi hết thời gian',
 ];
 const classLabel = (value) => value === '__unclassified__' ? 'Lớp chung (chưa phân lớp)' : value;
-
-function ExamList({ exams, admin, onEdit, onView, onSchedule, onNew, onShare, sharing, shareFeedback, shareCandidate, setShareCandidate, onPreview, onAssign, onCopy, onDelete }) {
-  const ids = new Set(exams.map((item) => item.id));
-  const assignmentsByParent = new Map();
-  for (const item of exams) {
-    if (item.assignment_of && item.status === 'published' && ids.has(item.assignment_of)) {
-      const entries = assignmentsByParent.get(item.assignment_of) || [];
-      entries.push(item);
-      assignmentsByParent.set(item.assignment_of, entries);
-    }
-  }
-  const visible = exams.filter((item) => !(item.assignment_of && item.status === 'published' && ids.has(item.assignment_of)));
-  return <section className="exam-card" aria-labelledby="managed-exams-title">
-    <div className="exam-heading-row">
-      <h2 id="managed-exams-title"><ClipboardCheck /> {admin ? 'Bài kiểm tra toàn hệ thống' : 'Bài kiểm tra của tôi'}</h2>
-      <button className="exam-button exam-secondary" type="button" onClick={onNew}><Plus /> Bài mới</button>
-    </div>
-    {exams.length > 0 && <p className="exam-muted">Chia sẻ đề sẽ gửi một bản sao cho tất cả giảng viên khác được phân dạy cùng môn trong học kỳ này. Mỗi giảng viên có thể sử dụng và chỉnh sửa bản sao riêng.</p>}
-    {shareFeedback && <p role={shareFeedback.error ? 'alert' : 'status'} className={shareFeedback.error ? 'exam-error' : 'exam-success'}>{shareFeedback.message}</p>}
-    {!visible.length ? <p className="exam-empty">Chưa có bài kiểm tra trong học kỳ này.</p> : <ul className="exam-list">
-      {visible.map((item) => {
-        const deliveries = assignmentsByParent.get(item.id) || [];
-        const singleDelivery = item.status === 'published' ? item : deliveries.length === 1 ? deliveries[0] : null;
-        return <li key={item.id} className="exam-list-card">
-        <div className="exam-list-card-heading"><div><strong>{item.title}</strong><p>{[item.course_name, admin ? item.teacher_name : null,
-          singleDelivery?.opens_at && singleDelivery?.closes_at ? `${examDate(singleDelivery.opens_at)} – ${examDate(singleDelivery.closes_at)}` : null,
-          item.shared_by ? `Đề nhận từ ${item.shared_by}` : null].filter(Boolean).join(' · ')}</p></div>
-        <div className="exam-list-badges"><span className={`exam-badge ${singleDelivery ? 'exam-published' : ''}`}>{singleDelivery ? singleDelivery.closes_at && Date.parse(singleDelivery.closes_at) <= Date.now() ? 'Đã đóng' : 'Đã giao' : item.prepared ? 'Bộ đề đã tạo' : 'Bản nháp'}</span>
-        {item.shared_at && <span className="exam-badge">Đã chia sẻ</span>}</div></div>
-        {item.status === 'published' && <p className="exam-assigned-classes">Đã giao cho lớp {item.classes?.map(classLabel).join(', ')}</p>}
-        {item.assigned_classes?.length > 0 && <p className="exam-assigned-classes">Đã giao cho lớp {item.assigned_classes.map(classLabel).join(', ')}</p>}
-        <div className="exam-card-actions">
-        {item.status === 'draft' && !item.assigned_classes?.length && <button type="button" className="exam-button exam-secondary" onClick={() => onEdit(item)}>Sửa bản nháp</button>}
-        {singleDelivery && <button type="button" className="exam-button exam-secondary" onClick={() => onView(singleDelivery)}>Xem bài nộp</button>}
-        {(item.prepared || item.status === 'published') && <>
-          <button type="button" className="exam-button exam-secondary" onClick={() => onPreview(item)}>Xem bộ đề</button>
-          {item.status === 'published' || item.assigned_classes?.length ? <>
-            <button type="button" className="exam-button exam-primary exam-assigned" disabled>Đã giao bài</button>
-            <button type="button" className="exam-button exam-secondary" onClick={() => onCopy(item)}>Sao chép và chỉnh sửa đề này</button>
-          </> : <button type="button" className="exam-button exam-secondary" onClick={() => onAssign(item)}>Giao bài cho lớp</button>}
-        </>}
-        {singleDelivery && Date.parse(singleDelivery.closes_at) > Date.now() && <button type="button" className="exam-button exam-secondary" onClick={() => onSchedule(singleDelivery)}><Clock3 /> Sửa lịch làm bài</button>}
-        {item.topic && <button type="button" className="exam-button exam-secondary" disabled={sharing !== null} onClick={() => setShareCandidate(item)}>
-          <Share2 /> {sharing === item.id ? 'Đang chia sẻ…' : 'Chia sẻ đề'}
-        </button>}
-        <button type="button" className="exam-button exam-secondary exam-delete-button" onClick={() => onDelete(item)} aria-label={`Xóa bộ đề ${item.title}`}><Trash2 /> Xóa</button>
-        </div>
-        {deliveries.length > 1 && deliveries.map((delivery) => <div className="exam-delivery" key={delivery.id}>
-          <div className="exam-delivery-info"><strong>{(delivery.classes || []).map(classLabel).join(', ') || 'Lớp chưa xác định'}</strong>
-            <span>{delivery.opens_at && delivery.closes_at ? `${examDate(delivery.opens_at)} – ${examDate(delivery.closes_at)}` : 'Đã giao bài'}</span></div>
-          <div className="exam-delivery-actions"><button type="button" className="exam-button exam-secondary" onClick={() => onView(delivery)}>Xem bài nộp</button>
-            {delivery.closes_at && Date.parse(delivery.closes_at) > Date.now() && <button type="button" className="exam-button exam-secondary" onClick={() => onSchedule(delivery)}><Clock3 /> Sửa lịch làm bài</button>}
-          </div>
-        </div>)}
-        {shareCandidate?.id === item.id && <div className="exam-share-confirm" role="group" aria-labelledby={`share-exam-title-${item.id}`}>
-          <strong id={`share-exam-title-${item.id}`}>Xác nhận chia sẻ “{item.title}”</strong>
-          <p>Tất cả giảng viên khác được phân dạy môn {item.course_name || item.topic} trong học kỳ này sẽ nhận bộ đề và có quyền sử dụng, chỉnh sửa bản sao riêng.</p>
-          <div className="exam-actions">
-            <button type="button" className="exam-button exam-secondary" autoFocus disabled={sharing !== null} onClick={() => setShareCandidate(null)}>Hủy</button>
-            <button type="button" className="exam-button exam-primary" disabled={sharing !== null} onClick={() => onShare(item)}>
-              <Share2 /> {sharing === item.id ? 'Đang chia sẻ…' : 'Xác nhận chia sẻ'}
-            </button>
-          </div>
-        </div>}
-      </li>})}
-    </ul>}
-  </section>;
-}
 
 function ExamScheduleEditor({ exam, onSaved, onCancel }) {
   const [opens, setOpens] = useState(toInput(exam.opens_at));
@@ -131,6 +64,7 @@ function ExamScheduleEditor({ exam, onSaved, onCancel }) {
 export default function ManageExams({ admin = false, embedded = false }) {
   const [form, setForm] = useState(INITIAL);
   const [draftId, setDraftId] = useState(null);
+  const [editing, setEditing] = useState(false);
   const [courses, setCourses] = useState([]);
   const [exams, setExams] = useState([]);
   const [termVersion, setTermVersion] = useState(0);
@@ -164,7 +98,7 @@ export default function ManageExams({ admin = false, embedded = false }) {
 
   useEffect(() => {
     const onTermChange = () => {
-      setForm(INITIAL); setDraftId(null); setReport(null); setSchedule(null); setPreview(null); setReviewed(null); setAssignment(null); setDeleteCandidate(null); setDeleteError(''); setScheduleNotice(''); setOptionError('');
+      setEditing(false); setForm(INITIAL); setDraftId(null); setReport(null); setSchedule(null); setPreview(null); setReviewed(null); setAssignment(null); setDeleteCandidate(null); setDeleteError(''); setScheduleNotice(''); setOptionError('');
       pendingReport.current?.abort(); setReportLoading(false); setReportError(''); setShareFeedback(null); setShareCandidate(null);
       setTermVersion((version) => version + 1);
     };
@@ -197,8 +131,9 @@ export default function ManageExams({ admin = false, embedded = false }) {
     if (busy || uploading) return;
     setNotice(''); setError(''); setReviewed(null); setPreview(null);
     if (!item) {
-      setDraftId(null); setForm(INITIAL);
-      document.getElementById('exam-title')?.focus();
+      // Bài mới đang soạn dở được giữ lại; chỉ xóa khi trước đó đang sửa một bản đã lưu.
+      if (draftId) { setDraftId(null); setForm(INITIAL); }
+      setEditing(true);
       return;
     }
     setBusy(true);
@@ -209,7 +144,7 @@ export default function ManageExams({ admin = false, embedded = false }) {
       setDraftId(draft.id);
       setForm({ ...Object.fromEntries(Object.entries(INITIAL).map(([key, fallback]) => [key, draft[key] ?? fallback])),
         opens_at: toInput(draft.opens_at), closes_at: toInput(draft.closes_at) });
-      window.requestAnimationFrame(() => document.getElementById('exam-title')?.focus());
+      setEditing(true);
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   };
@@ -247,7 +182,7 @@ export default function ManageExams({ admin = false, embedded = false }) {
         setExams((items) => items.map((item) => item.id === published.id ? published : item));
         setPreview(published);
         if (mode === 'preview') { setReviewed(JSON.stringify(form)); setNotice('Đã tải bộ đề để xem trước.'); }
-        else { setForm(INITIAL); setDraftId(null); setReviewed(null); setNotice('Đã tạo bộ đề. Bạn có thể giao bài cho lớp.'); }
+        else { setForm(INITIAL); setDraftId(null); setReviewed(null); setEditing(false); setNotice('Đã tạo bộ đề. Bạn có thể giao bài cho lớp.'); }
       } else setNotice('Đã lưu bản nháp.');
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -312,20 +247,23 @@ export default function ManageExams({ admin = false, embedded = false }) {
   };
 
   const Content = embedded ? 'div' : 'main';
-  return <div className={`exam-page${embedded ? ' exam-embedded' : ''}`}>{!embedded && <Navbar />}
-    {!embedded && <header className="exam-hero"><div className="exam-shell exam-hero-inner">
-      <div><p className="exam-eyebrow">{admin ? 'Quản trị học kỳ' : 'Bảng điều khiển giảng viên'}</p><h1>Bài kiểm tra</h1>
-        <p>{admin ? 'Quản lý đề kiểm tra, lớp nhận bài và tiến độ làm bài trong học kỳ.' : 'Soạn đề, đặt thời gian và giao bài kiểm tra cho từng lớp học.'}</p></div>
-      <div className="exam-hero-art" aria-hidden="true"><ClipboardCheck /></div>
-    </div></header>}
+  return <div className={`exam-page exam-teacher${embedded ? ' exam-embedded' : ''}`}>{!embedded && <Navbar />}
     <Content className="exam-shell exam-content">
+      <header className="exam-title-row">
+        <div>{embedded ? <h2>Bài kiểm tra</h2> : <h1>Bài kiểm tra</h1>}
+          <p>{admin ? 'Quản lý đề kiểm tra, lớp nhận bài và tiến độ làm bài trong học kỳ.' : 'Tạo, giao, theo dõi và chấm điểm các bài kiểm tra cho sinh viên.'}</p></div>
+        {editing ? <button type="button" className="exam-button exam-secondary" onClick={() => setEditing(false)}><ArrowLeft /> Danh sách bài kiểm tra</button>
+          : <button type="button" className="exam-button exam-primary exam-create" disabled={loading || busy} onClick={() => openEditor(null)}><Plus /> Tạo bài kiểm tra</button>}
+      </header>
       {loading ? <p className="exam-card exam-empty" role="status">Đang tải dữ liệu học kỳ…</p> : <>
-        <div className="exam-grid">
+        {!editing && error && <p role="alert" className="exam-error">{error}</p>}
+        {!editing && notice && <p role="status" className="exam-success">{notice}</p>}
+        {editing && <div className="exam-grid">
           <form className="exam-card exam-editor" noValidate onSubmit={(event) => { event.preventDefault(); persist('create'); }}>
             <h2><Plus /> {draftId ? 'Chỉnh sửa bản nháp' : 'Tạo bài kiểm tra'}</h2>
             <fieldset disabled={busy || uploading} className="exam-fieldset">
               <label className="exam-field exam-wide">Tên bài kiểm tra <span aria-hidden="true">*</span>
-                <input id="exam-title" value={form.title} required maxLength={200} onChange={(event) => update('title', event.target.value)} placeholder="Ví dụ: Phân tích web – Giữa kỳ" /></label>
+                <input id="exam-title" autoFocus value={form.title} required maxLength={200} onChange={(event) => update('title', event.target.value)} placeholder="Ví dụ: Phân tích web – Giữa kỳ" /></label>
               <label className="exam-field">Môn học <span aria-hidden="true">*</span>
                 <select value={form.topic} required onChange={(event) => { setReviewed(null); setPreview(null); setForm({ ...form, topic: event.target.value, classes: [], chapters: [] }); }}>
                   <option value="">Chọn môn học</option>{courses.map((item) => <option key={item.topic} value={item.topic}>{item.topic} · {item.name}</option>)}
@@ -385,8 +323,14 @@ export default function ManageExams({ admin = false, embedded = false }) {
             </div>
           </form>
           <aside className="exam-sidebar"><div className="exam-callout"><BellRing /><p>Sau khi tạo, bạn có thể xem bộ đề và giao cho các lớp với lịch riêng.</p></div></aside>
-        </div>
-        <ExamList exams={exams} admin={admin} onEdit={openEditor} onView={viewReport} onNew={() => openEditor(null)}
+        </div>}
+        {schedule && <ExamScheduleEditor key={schedule.id} exam={schedule} onCancel={() => setSchedule(null)} onSaved={(updated) => {
+          setExams((items) => items.map((item) => item.id === updated.id ? updated : item));
+          if (report?.exam.id === updated.id) setReport(null);
+          setSchedule(null); setScheduleNotice('Đã cập nhật lịch làm bài.');
+        }} />}
+        {scheduleNotice && <p className="exam-success" role="status">{scheduleNotice}</p>}
+        {!editing && <ExamDashboard key={termVersion} exams={exams} admin={admin} onEdit={openEditor} onView={viewReport}
           onDelete={(item) => { setDeleteError(''); setDeleteCandidate(item); }}
           onShare={shareExam} sharing={sharing} shareFeedback={shareFeedback} shareCandidate={shareCandidate} setShareCandidate={setShareCandidate}
           onPreview={async (item) => { try { setPreview(await examRequest(`${teacherExams}/${item.id}/questions`)); } catch (err) { setError(err.message); } }}
@@ -397,9 +341,9 @@ export default function ManageExams({ admin = false, embedded = false }) {
               num_questions: data.questions.length, duration_minutes: data.duration_minutes ?? INITIAL.duration_minutes,
               shuffle: data.shuffle ?? INITIAL.shuffle, single_attempt: data.single_attempt ?? INITIAL.single_attempt });
             setDraftId(null); setReviewed(null); setPreview(null); setNotice('Đã sao chép. Chọn lại lớp và xem bộ đề trước khi tạo.');
-            document.getElementById('exam-title')?.focus(); window.scrollTo({ top: 0, behavior: 'smooth' });
+            setEditing(true); window.scrollTo({ top: 0, behavior: 'smooth' });
           } catch (err) { setError(err.message); } }}
-          onSchedule={(item) => { setSchedule(item); setScheduleNotice(''); }} />
+          onSchedule={(item) => { setSchedule(item); setScheduleNotice(''); }} />}
         {preview && <ExamModal title="Chi tiết bộ đề" subtitle={preview.title} onClose={() => setPreview(null)}>
           <div className="exam-preview-meta"><span>{preview.questions.length} câu hỏi</span>{preview.course_name && <span>{preview.course_name}</span>}</div>
           <ol className="exam-preview-list">{preview.questions.map((question, index) => <li key={index} className="exam-preview-question">
@@ -415,12 +359,6 @@ export default function ManageExams({ admin = false, embedded = false }) {
           setAssignment(null);
           setScheduleNotice(`Đã giao bài cho ${item.student_count.toLocaleString('vi-VN')} sinh viên trong học kỳ hiện tại.`);
         }} />}
-        {schedule && <ExamScheduleEditor key={schedule.id} exam={schedule} onCancel={() => setSchedule(null)} onSaved={(updated) => {
-          setExams((items) => items.map((item) => item.id === updated.id ? updated : item));
-          if (report?.exam.id === updated.id) setReport(null);
-          setSchedule(null); setScheduleNotice('Đã cập nhật lịch làm bài.');
-        }} />}
-        {scheduleNotice && <p className="exam-success" role="status">{scheduleNotice}</p>}
         {deleteCandidate && <ExamModal title="Xóa bộ đề?" subtitle={deleteCandidate.title} onClose={() => { if (!deleting) setDeleteCandidate(null); }}>
           <p>{deleteCandidate.status === 'published'
             ? 'Bài kiểm tra này sẽ được gỡ khỏi danh sách của giảng viên và sinh viên sẽ không thể tiếp tục truy cập bài làm.'
