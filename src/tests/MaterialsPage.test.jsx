@@ -10,23 +10,37 @@ vi.mock('../hooks/useAgentWorkspaces', () => ({
 vi.mock('../services/documentApi', () => ({
   listDocuments: vi.fn(),
   fetchDocumentSummary: vi.fn(),
+  fetchDocumentStudySummary: vi.fn(),
+  regenerateDocumentStudySummary: vi.fn(),
   fetchDocumentMindmap: vi.fn(),
   buildDocumentPreviewUrl: (id) => `/mini/document-viewer/${id}`,
 }));
 
 import MaterialsPage from '../pages/MaterialsPage';
-import { fetchDocumentMindmap, fetchDocumentSummary, listDocuments } from '../services/documentApi';
+import {
+  fetchDocumentMindmap, fetchDocumentStudySummary, fetchDocumentSummary, listDocuments, regenerateDocumentStudySummary,
+} from '../services/documentApi';
 
 const documents = [
   { id: 2, original_filename: 'Chương 2.pdf' },
   { id: 1, original_filename: 'Chương 1.pdf' },
 ];
+const STUDY = {
+  overview: 'Bài học giới thiệu quản trị.',
+  objectives: ['Hiểu khái niệm quản trị'], keyConcepts: ['Quản trị: phối hợp nguồn lực'],
+  importantPoints: ['Quản trị là một quá trình'], examples: ['Doanh nghiệp lập kế hoạch năm'],
+  commonMistakes: ['Nhầm quản trị với lãnh đạo'], reviewQuestions: ['Quản trị là gì?'],
+  sources: ['Chương 1.pdf'],
+};
+const HEADINGS = ['Mục tiêu học tập', 'Khái niệm cần nhớ', 'Luận điểm quan trọng', 'Ví dụ minh họa', 'Điểm dễ nhầm', 'Câu hỏi tự kiểm tra'];
 const sections = (count) => Array.from({ length: count }, (_, index) => ({ summary: `Nội dung phần ${index + 1}` }));
 
 describe('MaterialsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.setItem('user_role', 'user');
     listDocuments.mockResolvedValue(documents);
+    fetchDocumentStudySummary.mockResolvedValue({ document_id: 1, summary: STUDY, generated_at: '2026-12-14T00:00:00Z' });
     fetchDocumentSummary.mockResolvedValue({ sections: sections(3) });
     fetchDocumentMindmap.mockResolvedValue(null);
   });
@@ -40,10 +54,32 @@ describe('MaterialsPage', () => {
     expect(listDocuments).toHaveBeenCalledWith('BAS1122', expect.anything());
   });
 
-  it('mở tài liệu thì hiện tóm tắt, chia từng đợt khi có nhiều phần', async () => {
+  it('mở tài liệu thì hiện tóm tắt bài học: tổng quan, đủ 6 mục và nguồn', async () => {
+    render(<MaterialsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Chương 1.pdf' }));
+    expect(await screen.findByText('Bài học giới thiệu quản trị.')).toBeInTheDocument();
+    expect(fetchDocumentStudySummary).toHaveBeenCalledWith(1, expect.anything());
+    for (const heading of HEADINGS) expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+    expect(screen.getByText('Nhầm quản trị với lãnh đạo')).toBeInTheDocument();
+    expect(screen.getByText('Nguồn: Chương 1.pdf')).toBeInTheDocument();
+  });
+
+  it('mục rỗng thì không hiện thẻ', async () => {
+    fetchDocumentStudySummary.mockResolvedValue({ document_id: 1, summary: { ...STUDY, commonMistakes: [], examples: undefined } });
+    render(<MaterialsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Chương 1.pdf' }));
+    expect(await screen.findByRole('heading', { name: 'Mục tiêu học tập' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Điểm dễ nhầm' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Ví dụ minh họa' })).not.toBeInTheDocument();
+  });
+
+  it('tóm tắt từng phần chỉ tải khi mở mục chi tiết, chia từng đợt khi có nhiều phần', async () => {
     fetchDocumentSummary.mockResolvedValue({ sections: sections(25) });
     render(<MaterialsPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Chương 1.pdf' }));
+    await screen.findByText('Bài học giới thiệu quản trị.');
+    expect(fetchDocumentSummary).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Tóm tắt chi tiết từng phần'));
     expect(await screen.findByText('Nội dung phần 1')).toBeInTheDocument();
     expect(fetchDocumentSummary).toHaveBeenCalledWith(1, expect.anything());
     expect(screen.queryByText('Nội dung phần 21')).not.toBeInTheDocument();
@@ -51,8 +87,32 @@ describe('MaterialsPage', () => {
     expect(screen.getByText('Nội dung phần 25')).toBeInTheDocument();
   });
 
+  it('sinh viên không thấy nút tạo lại tóm tắt', async () => {
+    render(<MaterialsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Chương 1.pdf' }));
+    await screen.findByText('Bài học giới thiệu quản trị.');
+    expect(screen.queryByRole('button', { name: 'Tạo lại tóm tắt' })).not.toBeInTheDocument();
+  });
+
+  it('giảng viên bấm tạo lại tóm tắt thì gọi API và hiện bản mới', async () => {
+    localStorage.setItem('user_role', 'teacher');
+    regenerateDocumentStudySummary.mockResolvedValue({ document_id: 1, summary: { ...STUDY, overview: 'Bản tóm tắt mới.' } });
+    render(<MaterialsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Chương 1.pdf' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạo lại tóm tắt' }));
+    expect(await screen.findByText('Bản tóm tắt mới.')).toBeInTheDocument();
+    expect(regenerateDocumentStudySummary).toHaveBeenCalledWith(1);
+  });
+
+  it('API tóm tắt lỗi thì hiện thông báo lỗi', async () => {
+    fetchDocumentStudySummary.mockRejectedValue(new Error('Không thể tạo tóm tắt, vui lòng thử lại'));
+    render(<MaterialsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Chương 1.pdf' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể tạo tóm tắt, vui lòng thử lại');
+  });
+
   it('báo chưa có tóm tắt hoặc chưa có mindmap thay vì để trống', async () => {
-    fetchDocumentSummary.mockResolvedValue({ sections: [] });
+    fetchDocumentStudySummary.mockResolvedValue({ document_id: 1, summary: null });
     render(<MaterialsPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Chương 1.pdf' }));
     expect(await screen.findByText('Tài liệu này chưa có tóm tắt.')).toBeInTheDocument();

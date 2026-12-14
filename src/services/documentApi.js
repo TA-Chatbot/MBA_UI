@@ -35,6 +35,21 @@ export async function fetchDocumentSummary(documentId, signal) {
   return response.json();
 }
 
+export async function fetchDocumentStudySummary(documentId, signal) {
+  const response = await fetch(API_ENDPOINTS.DOCUMENT_STUDY_SUMMARY(documentId), { headers: authHeaders({ Accept: "application/json" }), signal });
+  if (!response.ok) throw await responseError(response, "Không thể tạo tóm tắt tài liệu");
+  return response.json();
+}
+
+export async function regenerateDocumentStudySummary(documentId) {
+  const response = await fetch(`${API_ENDPOINTS.DOCUMENT_STUDY_SUMMARY(documentId)}/regenerate`, {
+    method: "POST",
+    headers: authHeaders({ Accept: "application/json" }),
+  });
+  if (!response.ok) throw await responseError(response, "Không thể tạo lại tóm tắt");
+  return response.json();
+}
+
 // null khi giảng viên chưa chia sẻ bản đồ tư duy cho tài liệu này.
 export async function fetchDocumentMindmap(documentId, signal) {
   const response = await fetch(API_ENDPOINTS.DOCUMENT_MINDMAP(documentId), { headers: authHeaders({ Accept: "application/json" }), signal });

@@ -8,11 +8,18 @@ import useAgentWorkspaces from "../hooks/useAgentWorkspaces";
 import {
   buildDocumentPreviewUrl,
   fetchDocumentMindmap,
+  fetchDocumentStudySummary,
   fetchDocumentSummary,
   listDocuments,
+  regenerateDocumentStudySummary,
 } from "../services/documentApi";
 
 const PAGE = 20;
+const STUDY_SECTIONS = [
+  ["objectives", "Mục tiêu học tập"], ["keyConcepts", "Khái niệm cần nhớ"],
+  ["importantPoints", "Luận điểm quan trọng"], ["examples", "Ví dụ minh họa"],
+  ["commonMistakes", "Điểm dễ nhầm"], ["reviewQuestions", "Câu hỏi tự kiểm tra"],
+];
 
 const documentName = (document) => document.original_filename || document.filename || `Tài liệu ${document.id}`;
 
@@ -30,7 +37,58 @@ function useLoaded(load, key) {
   return state;
 }
 
-function Summary({ documentId }) {
+function StudySummary({ documentId }) {
+  const { loading, data, error } = useLoaded((signal) => fetchDocumentStudySummary(documentId, signal), documentId);
+  const [fresh, setFresh] = useState(null);
+  const [regenerating, setRegenerating] = useState(false);
+  const [regenerateError, setRegenerateError] = useState("");
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const canRegenerate = ["teacher", "admin"].includes(localStorage.getItem("user_role"));
+  if (loading) return <p role="status" className="text-slate-500">Đang tạo tóm tắt (lần đầu có thể mất khoảng 1 phút)…</p>;
+  const summary = fresh?.summary ?? data?.summary;
+  // summary === null: the document has no section summaries either, so there is nothing to expand.
+  if (!error && summary === null) return <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-slate-500">Tài liệu này chưa có tóm tắt.</p>;
+
+  const regenerate = () => {
+    setRegenerating(true);
+    setRegenerateError("");
+    regenerateDocumentStudySummary(documentId)
+      .then(setFresh)
+      .catch((reason) => setRegenerateError(reason.message))
+      .finally(() => setRegenerating(false));
+  };
+
+  return <>
+    {error && !fresh && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+    {summary && <article className="mb-6">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-lg font-bold text-slate-900">Tóm tắt bài học</h3>
+        {canRegenerate && <button type="button" onClick={regenerate} disabled={regenerating} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:border-red-300 disabled:opacity-60">
+          {regenerating ? "Đang tạo lại…" : "Tạo lại tóm tắt"}
+        </button>}
+      </div>
+      {regenerateError && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{regenerateError}</p>}
+      {summary.overview && <p className="mb-4 leading-relaxed text-slate-700">{summary.overview}</p>}
+      <div className="grid gap-4 md:grid-cols-2">
+        {STUDY_SECTIONS.filter(([key]) => summary[key]?.length).map(([key, label]) =>
+          <section key={key} className="rounded-lg border border-slate-200 bg-white p-4">
+            <h4 className="mb-2 font-semibold text-slate-900">{label}</h4>
+            <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
+              {summary[key].map((item, index) => <li key={index}>{item}</li>)}
+            </ul>
+          </section>)}
+      </div>
+      {summary.sources?.length > 0 && <p className="mt-4 text-sm text-slate-500">Nguồn: {summary.sources.join(", ")}</p>}
+    </article>}
+    <details open={detailsOpen} className="rounded-lg border border-slate-200 bg-white p-4">
+      {/* Controlled so the section summaries are fetched only once the reader opens them. */}
+      <summary onClick={(event) => { event.preventDefault(); setDetailsOpen(!detailsOpen); }} className="cursor-pointer font-semibold text-slate-800">Tóm tắt chi tiết từng phần</summary>
+      {detailsOpen && <div className="mt-4"><SectionSummaries documentId={documentId} /></div>}
+    </details>
+  </>;
+}
+
+function SectionSummaries({ documentId }) {
   const { loading, data, error } = useLoaded((signal) => fetchDocumentSummary(documentId, signal), documentId);
   const [shown, setShown] = useState(PAGE);
   useEffect(() => setShown(PAGE), [documentId]);
@@ -126,7 +184,7 @@ export default function MaterialsPage() {
                   <Icon aria-hidden="true" /> {label}
                 </button>)}
             </div>
-            {tab === "summary" ? <Summary documentId={selected.id} /> : <Mindmap documentId={selected.id} />}
+            {tab === "summary" ? <StudySummary key={selected.id} documentId={selected.id} /> : <Mindmap documentId={selected.id} />}
           </>}
         </section>
       </div>
