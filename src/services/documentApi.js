@@ -57,6 +57,18 @@ async function fetchGenerated(url, signal, fallback) {
   }
 }
 
+export async function fetchCourseMaterials(workspaceId, signal) {
+  const response = await fetch(API_ENDPOINTS.COURSE_MATERIALS(workspaceId), { headers: authHeaders({ Accept: "application/json" }), signal });
+  if (!response.ok) throw await responseError(response, "Không thể tải học liệu của môn");
+  return response.json();
+}
+
+export async function buildCourseMaterials(workspaceId) {
+  const response = await fetch(`${API_ENDPOINTS.COURSE_MATERIALS(workspaceId)}/build`, { method: "POST", headers: authHeaders({ Accept: "application/json" }) });
+  if (!response.ok) throw await responseError(response, "Không thể bắt đầu tạo học liệu");
+  return response.json();
+}
+
 export function fetchDocumentStudySummary(documentId, signal) {
   return fetchGenerated(API_ENDPOINTS.DOCUMENT_STUDY_SUMMARY(documentId), signal, "Không thể tạo tóm tắt tài liệu");
 }
