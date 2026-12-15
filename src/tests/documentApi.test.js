@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { downloadDocument, fetchDocumentAutoMindmap, fetchDocumentStudySummary } from '../services/documentApi';
+import { buildCourseMaterials, downloadDocument, fetchCourseMaterials, fetchDocumentAutoMindmap, fetchDocumentStudySummary } from '../services/documentApi';
 
 describe('downloadDocument', () => {
   beforeEach(() => {
@@ -52,5 +52,21 @@ describe('fetchDocumentStudySummary', () => {
     await vi.advanceTimersByTimeAsync(5000);
     await expect(pending).resolves.toEqual({ mindmap: null });
     expect(fetch.mock.calls[1][0]).toMatch(/\/mba\/documents\/7\/auto-mindmap$/);
+  });
+});
+
+describe('course materials', () => {
+  it('reads the course materials and starts a build with POST', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: 'building' }) });
+    await fetchCourseMaterials('BAS 1122');
+    await buildCourseMaterials('BAS 1122');
+    expect(global.fetch.mock.calls[0][0]).toMatch(/\/mba\/courses\/BAS%201122\/materials$/);
+    expect(global.fetch.mock.calls[1][0]).toMatch(/\/materials\/build$/);
+    expect(global.fetch.mock.calls[1][1].method).toBe('POST');
+  });
+
+  it('surfaces the server message when the build is refused', async () => {
+    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 403, json: async () => ({ detail: 'Chỉ giảng viên được tạo học liệu' }) });
+    await expect(buildCourseMaterials('BAS1122')).rejects.toThrow('Chỉ giảng viên được tạo học liệu');
   });
 });
