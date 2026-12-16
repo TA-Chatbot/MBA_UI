@@ -57,7 +57,8 @@ function layout(root, childrenByParent, expanded) {
   };
 }
 
-/** `onExpandNode(node)`, when given, asks the AI for deeper sub-ideas of a node and resolves to how many were added. */
+/** `onExpandNode(node)`, when given, asks the AI for deeper sub-ideas of a node (once per node: a node with
+ * `expanded_at` already has them) and resolves to how many were added, or null when saved ones were reused. */
 export default function MindmapTreeView({ output, title = "Mindmap tổng kết", className = "", onExpandNode }) {
   const nodes = output?.nodes || [];
   const { root, childrenByParent } = useMemo(() => buildTree(nodes), [nodes]);
@@ -102,7 +103,7 @@ export default function MindmapTreeView({ output, title = "Mindmap tổng kết"
     try {
       const added = await onExpandNode(node);
       setExpanded((current) => new Set(current).add(node.id));
-      setNotice({ tone: "ok", text: added ? `Đã thêm ${added} ý con cho "${node.label}".` : "Tài liệu của môn không có thêm ý nào cho ý này." });
+      setNotice({ tone: "ok", text: added == null ? `"${node.label}" đã được đào sâu trước đó.` : added ? `Đã thêm ${added} ý con cho "${node.label}".` : "Tài liệu của môn không có thêm ý nào cho ý này." });
     } catch (error) {
       setNotice({ tone: "error", text: error.message || "Không thể đào sâu ý này" });
     } finally {
@@ -204,11 +205,11 @@ export default function MindmapTreeView({ output, title = "Mindmap tổng kết"
             </ul>
           )}
           {selected.example && <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm leading-6 text-amber-950"><strong>Ví dụ:</strong> {selected.example}</p>}
-          {onExpandNode && (
-            <button type="button" onClick={deepen} disabled={deepening} className="mt-4 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+          {onExpandNode && (selected.expanded_at
+            ? <p className="mt-4 text-xs font-medium text-slate-500">Ý này đã được đào sâu bằng AI: các ý con nằm trong nhánh của nó.</p>
+            : <button type="button" onClick={deepen} disabled={deepening} className="mt-4 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
               {deepening ? "AI đang đào sâu…" : "Đào sâu ý này bằng AI"}
-            </button>
-          )}
+            </button>)}
           {notice && <p role={notice.tone === "error" ? "alert" : "status"} className={`mt-2 text-sm ${notice.tone === "error" ? "text-red-700" : "text-green-700"}`}>{notice.text}</p>}
           <p className="mt-3 text-xs text-slate-400">Bấm vào một ý để xem chi tiết, bấm +/− để mở hoặc thu gọn nhánh, kéo nền để di chuyển sơ đồ.</p>
         </div>

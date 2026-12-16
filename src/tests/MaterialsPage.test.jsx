@@ -119,8 +119,8 @@ describe('MaterialsPage', () => {
     expect(fetchMaterialReadingStats).toHaveBeenCalledWith('BAS1122', expect.anything(), 0);
   });
 
-  it('giảng viên đào sâu một ý của bản đồ tư duy bằng AI', async () => {
-    asRole('teacher');
+  it('quản trị viên đào sâu một ý của bản đồ tư duy bằng AI', async () => {
+    asRole('admin');
     expandCourseMindmapNode.mockResolvedValue({ ...READY, added: 1, mindmap: { ...READY.mindmap, nodes: [...READY.mindmap.nodes,
       { id: 'n1.a', parent_id: 'n1', level: 2, label: 'Mục tiêu SMART', description: 'Cụ thể, đo được' }] } });
     render(<MaterialsPage />);
@@ -132,15 +132,15 @@ describe('MaterialsPage', () => {
     expect(screen.getByText('Đã thêm 1 ý con cho "Hoạch định".')).toBeInTheDocument();
   });
 
-  it('sinh viên được báo khi giảng viên chưa tạo học liệu và không có nút tạo', async () => {
+  it('sinh viên được báo khi chưa có học liệu và không có nút tạo', async () => {
     fetchCourseMaterials.mockResolvedValue({ status: 'none' });
     render(<MaterialsPage />);
-    expect(await screen.findByText('Giảng viên chưa tạo học liệu cho môn học này.')).toBeInTheDocument();
+    expect(await screen.findByText('Quản trị viên chưa tạo học liệu cho môn học này.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tạo học liệu cho môn' })).toBeNull();
   });
 
-  it('giảng viên bấm tạo thì thấy tiến độ, rồi học liệu hiện ra khi xong', async () => {
-    asRole('teacher');
+  it('quản trị viên bấm tạo thì thấy tiến độ, rồi học liệu hiện ra khi xong', async () => {
+    asRole('admin');
     fetchCourseMaterials.mockResolvedValueOnce({ status: 'none' }).mockResolvedValue(READY);
     buildCourseMaterials.mockResolvedValue({ status: 'building', progress: { done: 1, total: 4 } });
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -153,12 +153,23 @@ describe('MaterialsPage', () => {
     expect(screen.getByRole('button', { name: 'Cập nhật học liệu' })).toBeInTheDocument();
   });
 
-  it('báo lỗi lần tạo trước và cho giảng viên thử lại', async () => {
+  it('báo lỗi lần tạo trước và cho quản trị viên thử lại', async () => {
     asRole('admin');
     fetchCourseMaterials.mockResolvedValue({ status: 'failed', error: 'Không tạo được học liệu.' });
     render(<MaterialsPage />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Không tạo được học liệu.');
     expect(screen.getByRole('button', { name: 'Thử tạo lại' })).toBeInTheDocument();
+  });
+
+  it('giảng viên xem học liệu và thống kê nhưng không tạo, không đào sâu: việc tạo là của quản trị viên', async () => {
+    asRole('teacher');
+    render(<MaterialsPage />);
+    await screen.findByText('Môn học trình bày nền tảng của quản trị.');
+    expect(screen.queryByRole('button', { name: /học liệu/i })).toBeNull();
+    expect(screen.getByRole('tab', { name: /Thống kê đọc/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Bản đồ tư duy/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Hoạch định' }));
+    expect(screen.queryByRole('button', { name: 'Đào sâu ý này bằng AI' })).toBeNull();
   });
 
   it('không có đường mở tài liệu gốc: tài liệu của môn là riêng tư', async () => {

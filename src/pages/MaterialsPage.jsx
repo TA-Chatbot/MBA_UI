@@ -150,7 +150,7 @@ function Textbook({ summary, workspaceId, progress, onProgress }) {
 
 const sectionTitle = (id) => (id === OVERVIEW ? "Tổng quan môn học" : withoutExtension(id));
 
-function Materials({ workspaceId, canBuild }) {
+function Materials({ workspaceId, canBuild, canViewStats }) {
   const [state, setState] = useState({ loading: true, data: null, error: "" });
   const [tab, setTab] = useState("summary");
   const [starting, setStarting] = useState(false);
@@ -190,7 +190,7 @@ function Materials({ workspaceId, canBuild }) {
   const expandNode = useCallback(async (node) => {
     const data = await expandCourseMindmapNode(workspaceId, node.id);
     setState({ loading: false, data, error: "" });
-    return data.added;
+    return data.reused ? null : data.added;
   }, [workspaceId]);
 
   if (state.loading) return <p role="status" className="text-slate-500">Đang tải học liệu…</p>;
@@ -212,14 +212,14 @@ function Materials({ workspaceId, canBuild }) {
     return <div className="space-y-4">
       {status === "failed" && <Note tone="red">{data.error || "Lần tạo học liệu trước không thành công."}</Note>}
       {startError && <Note tone="red">{startError}</Note>}
-      {status !== "failed" && <Note>{canBuild ? "Môn học này chưa có học liệu. Bấm nút bên dưới để AI đọc tài liệu của môn và tạo giáo trình tóm tắt cùng bản đồ tư duy." : "Giảng viên chưa tạo học liệu cho môn học này."}</Note>}
+      {status !== "failed" && <Note>{canBuild ? "Môn học này chưa có học liệu. Bấm nút bên dưới để AI đọc tài liệu của môn và tạo giáo trình tóm tắt cùng bản đồ tư duy." : "Quản trị viên chưa tạo học liệu cho môn học này."}</Note>}
       {buildButton(status === "failed" ? "Thử tạo lại" : "Tạo học liệu cho môn")}
     </div>;
   }
   return <>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div role="tablist" aria-label="Loại học liệu" className="flex gap-2">
-        {[["summary", "Giáo trình tóm tắt", FaFileAlt], ["mindmap", "Bản đồ tư duy", FaProjectDiagram], ...(canBuild ? [["stats", "Thống kê đọc", FaChartBar]] : [])].map(([key, label, Icon]) =>
+        {[["summary", "Giáo trình tóm tắt", FaFileAlt], ["mindmap", "Bản đồ tư duy", FaProjectDiagram], ...(canViewStats ? [["stats", "Thống kê đọc", FaChartBar]] : [])].map(([key, label, Icon]) =>
           <button type="button" role="tab" key={key} aria-selected={tab === key} onClick={() => setTab(key)}
             className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold ${tab === key ? "border-red-600 bg-red-600 text-white" : "border-slate-300 bg-white text-slate-700 hover:border-red-300"}`}>
             <Icon aria-hidden="true" /> {label}
@@ -240,7 +240,9 @@ function Materials({ workspaceId, canBuild }) {
 export default function MaterialsPage() {
   const { workspaces, loading: loadingWorkspaces, error: workspaceError } = useAgentWorkspaces();
   const [workspaceId, setWorkspaceId] = useState("");
-  const canBuild = ["teacher", "admin"].includes(localStorage.getItem("user_role"));
+  const role = localStorage.getItem("user_role");
+  const canBuild = role === "admin";   // creating materials calls the AI: admins only
+  const canViewStats = ["teacher", "admin"].includes(role);
 
   useEffect(() => {
     if (!workspaceId && workspaces.length) setWorkspaceId(workspaces[0].id);
@@ -259,7 +261,7 @@ export default function MaterialsPage() {
           {workspaces.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </label>
-      {workspaceId && <section aria-label="Học liệu của môn"><Materials key={workspaceId} workspaceId={workspaceId} canBuild={canBuild} /></section>}
+      {workspaceId && <section aria-label="Học liệu của môn"><Materials key={workspaceId} workspaceId={workspaceId} canBuild={canBuild} canViewStats={canViewStats} /></section>}
     </main><Footer /></div>
   );
 }
