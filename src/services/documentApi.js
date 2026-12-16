@@ -69,6 +69,35 @@ export async function buildCourseMaterials(workspaceId) {
   return response.json();
 }
 
+export async function expandCourseMindmapNode(workspaceId, nodeId) {
+  const response = await fetch(`${API_ENDPOINTS.COURSE_MATERIALS(workspaceId)}/mindmap/nodes/${encodeURIComponent(nodeId)}/expand`,
+    { method: "POST", headers: authHeaders({ Accept: "application/json" }) });
+  if (!response.ok) throw await responseError(response, "Không thể đào sâu ý này");
+  return response.json();
+}
+
+export async function fetchMaterialReading(workspaceId, signal) {
+  const response = await fetch(`${API_ENDPOINTS.COURSE_MATERIALS(workspaceId)}/reading`, { headers: authHeaders({ Accept: "application/json" }), signal });
+  if (!response.ok) throw await responseError(response, "Không thể tải tiến độ đọc");
+  return response.json();
+}
+
+// keepalive: the last report of a page that is closing still reaches the server.
+export async function reportMaterialReading(workspaceId, report) {
+  const response = await fetch(`${API_ENDPOINTS.COURSE_MATERIALS(workspaceId)}/reading`, {
+    method: "POST", keepalive: true, body: JSON.stringify(report),
+    headers: authHeaders({ Accept: "application/json", "Content-Type": "application/json" }),
+  });
+  if (!response.ok) throw await responseError(response, "Không thể lưu tiến độ đọc");
+  return response.json();
+}
+
+export async function fetchMaterialReadingStats(workspaceId, signal) {
+  const response = await fetch(`${API_ENDPOINTS.COURSE_MATERIALS(workspaceId)}/reading-stats`, { headers: authHeaders({ Accept: "application/json" }), signal });
+  if (!response.ok) throw await responseError(response, "Không thể tải thống kê đọc");
+  return response.json();
+}
+
 export function fetchDocumentStudySummary(documentId, signal) {
   return fetchGenerated(API_ENDPOINTS.DOCUMENT_STUDY_SUMMARY(documentId), signal, "Không thể tạo tóm tắt tài liệu");
 }
