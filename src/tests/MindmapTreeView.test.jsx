@@ -50,6 +50,17 @@ describe('MindmapTreeView', () => {
     expect(screen.queryByText('Chủ đề trung tâm')).not.toBeInTheDocument();
   });
 
+  it('chi tiết một ý gồm giải thích, các ý chính và ví dụ khi có', () => {
+    render(<MindmapTreeView output={{ nodes: [
+      { id: 'r', parent_id: null, label: 'Gốc', description: 'Tổng quan' },
+      { id: 'a', parent_id: 'r', label: 'Hợp đồng', description: 'Thoả thuận giữa các bên.', points: ['Tự nguyện', 'Hợp pháp'], example: 'Hợp đồng mua bán nhà' },
+    ] }} />);
+    expect(screen.queryByRole('list', { name: 'Ý chính' })).toBeNull();          // the root has none
+    fireEvent.click(node('Hợp đồng'));
+    expect(within(screen.getByRole('list', { name: 'Ý chính' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Tự nguyện', 'Hợp pháp']);
+    expect(screen.getByText('Hợp đồng mua bán nhà')).toBeInTheDocument();
+  });
+
   it('phóng to, thu nhỏ và về 100%', () => {
     render(<MindmapTreeView output={output} />);
     const canvas = screen.getByTestId('mindmap-canvas');
