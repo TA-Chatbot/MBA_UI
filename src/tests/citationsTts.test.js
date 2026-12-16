@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { preprocessTextForTTS } from '../utils/citations';
+import { linkifyInlineCitations, preprocessTextForTTS } from '../utils/citations';
 
 describe('preprocessTextForTTS', () => {
   // Read aloud, "[1]" and a trailing source list are noise.
@@ -12,5 +12,15 @@ describe('preprocessTextForTTS', () => {
   it('keeps link text and tolerates empty input', () => {
     expect(preprocessTextForTTS('Xem [giáo trình](https://x.test/a) nhé.')).toBe('Xem giáo trình nhé.');
     expect(preprocessTextForTTS(null)).toBe('');
+  });
+});
+
+describe('linkifyInlineCitations', () => {
+  it('links markers of listed (public) sources and drops the rest, since course documents are private', () => {
+    const sources = [{ citation_id: 2, provider: 'arxiv', title: 'Bài báo' }];
+    expect(linkifyInlineCitations('Theo [1] và [2], còn `a[1]` giữ nguyên.', sources))
+      .toBe('Theo và [2](#source-2), còn `a[1]` giữ nguyên.');
+    expect(linkifyInlineCitations('Không còn [1] nào [3].')).toBe('Không còn nào.');
+    expect(linkifyInlineCitations(null)).toBe('');
   });
 });

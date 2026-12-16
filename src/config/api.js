@@ -237,10 +237,10 @@ export const API_ENDPOINTS = {
   MBA_SEARCH: `${MBA_MINI_BASE}/search`,
 
   // Chroma Management
-  MBA_UPDATE_CHROMA: `${MBA_MINI_BASE}/update-chroma`,
+  MBA_UPDATE_CHROMA: `${AUTH_MINI_BASE}/mba/update-chroma`,
 
   // Source Management
-  MBA_SOURCE_USERS: (topic, limit, offset) => `${MBA_MINI_BASE}/source/${encodeURIComponent(topic)}/users?limit=${limit}&skip=${offset}`,
+  MBA_SOURCE_USERS: (topic, limit, offset) => `${AUTH_MINI_BASE}/mba/source/${encodeURIComponent(topic)}/users?limit=${limit}&skip=${offset}`,
 
   // ============================================
   // TICKET SYSTEM

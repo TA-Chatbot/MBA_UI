@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { FaTimes, FaPlus, FaSpinner } from 'react-icons/fa';
 import { API_ENDPOINTS } from '../config/api';
+import { getAuthHeaders } from '../utils/auth';
 import { toast } from 'react-toastify';
 
 const AddSourceModal = ({
@@ -29,10 +30,10 @@ const AddSourceModal = ({
         try {
             const response = await fetch(API_ENDPOINTS.MBA_UPDATE_CHROMA, {
                 method: 'POST',
-                headers: {
+                headers: getAuthHeaders({
                     'accept': 'application/json',
                     'Content-Type': 'application/json',
-                },
+                }),
                 body: JSON.stringify({
                     file_id: fileId,
                     action: "insert",

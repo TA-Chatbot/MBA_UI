@@ -1,6 +1,6 @@
 import React from 'react';
-import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import MindmapTreeView from '../components/MindmapTreeView';
 
 const output = {
@@ -14,32 +14,81 @@ const output = {
   ],
 };
 
-const left = (label) => parseFloat(screen.getByRole('button', { name: label }).style.left);
-const top = (label) => parseFloat(screen.getByRole('button', { name: label }).style.top);
+const node = (label) => screen.getByRole('button', { name: label });
+const left = (label) => parseFloat(node(label).style.left);
+const top = (label) => parseFloat(node(label).style.top);
+const nodeLabels = () => within(screen.getByRole('group', { name: 'Sơ đồ tư duy' })).getAllByRole('button')
+  .filter((button) => !button.hasAttribute('aria-expanded')).map((button) => button.textContent);
 
 describe('MindmapTreeView', () => {
-  it('vẽ sơ đồ: mỗi ý là một nút, mỗi nút con có một đường nối tới nút cha', () => {
-    const { container } = render(<MindmapTreeView output={output} />);
-    const diagram = within(screen.getByRole('group', { name: 'Sơ đồ tư duy' }));
-    expect(diagram.getAllByRole('button').map((button) => button.textContent))
-      .toEqual(['Marketing', 'Mục tiêu học tập', 'Khái niệm cần nhớ', '4P', 'Nút lạc']);
-    expect(container.querySelectorAll('svg path')).toHaveLength(4);
+  it('ban đầu vẽ nút gốc và các nhánh chính, mỗi nút con có một đường nối tới nút cha', () => {
+    render(<MindmapTreeView output={output} />);
+    expect(nodeLabels()).toEqual(['Marketing', 'Mục tiêu học tập', 'Khái niệm cần nhớ', 'Nút lạc']);
+    expect(screen.getByTestId('mindmap-canvas').querySelectorAll('svg path')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Mở nhánh Khái niệm cần nhớ' })).toHaveTextContent('+1');
+    expect(screen.queryByRole('button', { name: /nhánh Mục tiêu học tập/ })).toBeNull();   // a leaf has nothing to open
   });
 
-  it('nút con nằm bên phải nút cha, các nhánh giữ đúng thứ tự được đưa vào', () => {
+  it('mở rồi thu gọn một nhánh; nút con nằm bên phải nút cha, các nhánh giữ đúng thứ tự', () => {
     render(<MindmapTreeView output={output} />);
-    expect(left('Khái niệm cần nhớ')).toBeGreaterThan(left('Marketing'));
+    fireEvent.click(screen.getByRole('button', { name: 'Mở nhánh Khái niệm cần nhớ' }));
+    expect(nodeLabels()).toContain('4P');
+    expect(screen.getByTestId('mindmap-canvas').querySelectorAll('svg path')).toHaveLength(4);
     expect(left('4P')).toBeGreaterThan(left('Khái niệm cần nhớ'));
+    expect(left('Khái niệm cần nhớ')).toBeGreaterThan(left('Marketing'));
     expect(top('Mục tiêu học tập')).toBeLessThan(top('Khái niệm cần nhớ'));
+    fireEvent.click(screen.getByRole('button', { name: 'Thu gọn nhánh Khái niệm cần nhớ' }));
+    expect(screen.queryByRole('button', { name: '4P' })).toBeNull();
   });
 
   it('bấm vào một nút thì hiện mô tả của nút đó', () => {
     render(<MindmapTreeView output={output} />);
     expect(screen.getByText('Chủ đề trung tâm')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '4P' }));
-    expect(screen.getByRole('button', { name: '4P' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Sản phẩm, giá, phân phối, xúc tiến')).toBeInTheDocument();
+    fireEvent.click(node('Khái niệm cần nhớ'));
+    expect(node('Khái niệm cần nhớ')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Nhánh khái niệm')).toBeInTheDocument();
     expect(screen.queryByText('Chủ đề trung tâm')).not.toBeInTheDocument();
+  });
+
+  it('phóng to, thu nhỏ và về 100%', () => {
+    render(<MindmapTreeView output={output} />);
+    const canvas = screen.getByTestId('mindmap-canvas');
+    fireEvent.click(screen.getByRole('button', { name: 'Phóng to' }));
+    expect(canvas.style.transform).toBe('scale(1.25)');
+    fireEvent.click(screen.getByRole('button', { name: /Cỡ 125%/ }));
+    expect(canvas.style.transform).toBe('scale(1)');
+    fireEvent.click(screen.getByRole('button', { name: 'Thu nhỏ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thu nhỏ' }));
+    expect(canvas.style.transform).toBe('scale(0.5)');
+    expect(screen.getByRole('button', { name: 'Thu nhỏ' })).toBeDisabled();
+  });
+
+  it('xem toàn màn hình, Esc để thoát', () => {
+    const { container } = render(<MindmapTreeView output={output} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Toàn màn hình' }));
+    expect(container.querySelector('section')).toHaveClass('fixed', 'inset-0');
+    expect(screen.getByRole('button', { name: 'Thoát toàn màn hình' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(container.querySelector('section')).not.toHaveClass('fixed');
+  });
+
+  it('đào sâu một ý bằng AI khi trang cho phép, rồi mở nhánh đó ra', async () => {
+    const onExpandNode = vi.fn().mockResolvedValue(2);
+    const { rerender } = render(<MindmapTreeView output={output} onExpandNode={onExpandNode} />);
+    fireEvent.click(node('Mục tiêu học tập'));
+    fireEvent.click(screen.getByRole('button', { name: 'Đào sâu ý này bằng AI' }));
+    expect(onExpandNode).toHaveBeenCalledWith(expect.objectContaining({ id: 'n2' }));
+    expect(await screen.findByText('Đã thêm 2 ý con cho "Mục tiêu học tập".')).toBeInTheDocument();
+    rerender(<MindmapTreeView output={{ ...output, nodes: [...output.nodes, { id: 'n2.a', parent_id: 'n2', label: 'Ý mới' }] }} onExpandNode={onExpandNode} />);
+    expect(node('Ý mới')).toBeInTheDocument();     // the deepened branch is already open
+  });
+
+  it('báo lỗi khi AI không đào sâu được, và không có nút đào sâu khi trang không cho phép', async () => {
+    const { rerender } = render(<MindmapTreeView output={output} onExpandNode={vi.fn().mockRejectedValue(new Error('AI chưa trả lời được'))} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Đào sâu ý này bằng AI' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('AI chưa trả lời được');
+    rerender(<MindmapTreeView output={output} />);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Đào sâu ý này bằng AI' })).toBeNull());
   });
 
   it('không treo khi các nút trỏ vòng vào nhau', () => {
@@ -47,6 +96,6 @@ describe('MindmapTreeView', () => {
       { id: 'a', parent_id: null, label: 'Gốc' },
       { id: 'b', parent_id: 'c', label: 'B' }, { id: 'c', parent_id: 'b', label: 'C' },
     ] }} />);
-    expect(screen.getByRole('button', { name: 'Gốc' })).toBeInTheDocument();
+    expect(node('Gốc')).toBeInTheDocument();
   });
 });

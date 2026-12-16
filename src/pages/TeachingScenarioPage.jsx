@@ -4,13 +4,11 @@ import {
   FaBookOpen,
   FaCheckCircle,
   FaClock,
-  FaDownload,
   FaQuestionCircle,
 } from "react-icons/fa";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import DocumentSelector from "../components/DocumentSelector";
-import SourceReferences from "../components/SourceReferences";
 import TeachingActivityList from "../components/TeachingActivityList";
 import { AgentJobProgress, ArtifactActions, ArtifactFailureState } from "../components/AgentJobUi";
 import { friendlyArtifactMessage, logArtifactFailure } from "../utils/artifactErrors";
@@ -315,11 +313,6 @@ export default function TeachingScenarioPage() {
                     ))}
                   </div>
                 </div>
-                <div className="rounded-xl bg-white p-6 shadow-sm">
-                  <h3 className="mb-4 flex items-center gap-2 text-xl font-semibold"><FaDownload /> Nguồn chứng minh</h3>
-                  <SourceReferences sources={output.evidence || []} />
-                </div>
-
                 <form onSubmit={handleFeedbackSubmit} className="rounded-xl bg-white p-6 shadow-sm">
                   <h3 className="text-xl font-semibold">Đánh giá chất lượng kết quả</h3>
                   <p className="mt-1 text-sm text-slate-500">Feedback này giúp admin đo chất lượng Agent và ưu tiên cải thiện module.</p>

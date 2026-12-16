@@ -101,7 +101,7 @@ export default function DocumentMindmap({ documentId, workspaceId, name, onClose
         </div>
         {busy && <AgentJobProgress job={job || { progress: 0 }} />}
         {error && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-        {output && <MindmapTreeView output={output} sources={output.evidence || artifact.evidence || []} title="Mindmap của tài liệu" />}
+        {output && <MindmapTreeView output={output} title="Mindmap của tài liệu" />}
         {!canGenerate && !loading && !output && <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-slate-500">Giảng viên chưa tạo bản đồ tư duy cho tài liệu này.</p>}
         {canGenerate && !busy && !loading && (
           <div className="mt-4 flex flex-wrap items-center gap-3">

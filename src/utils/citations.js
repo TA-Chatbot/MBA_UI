@@ -8,16 +8,18 @@ export function sourceForCitation(sources, citationIndex) {
   }) || null;
 }
 
-export function linkifyInlineCitations(markdown, sources) {
-  if (!markdown || !Array.isArray(sources) || !sources.length) return markdown || "";
+// Markers of a listed source become links to it; any other marker is dropped, since the course's own
+// documents are private and are never listed. With no sources this strips every marker.
+export function linkifyInlineCitations(markdown, sources = []) {
+  if (!markdown) return "";
   // Odd segments are fenced/inline code and must remain byte-for-byte unchanged.
   return String(markdown)
     .split(/(```[\s\S]*?```|`[^`\n]*`)/g)
     .map((segment, segmentIndex) => {
       if (segmentIndex % 2 === 1) return segment;
-      return segment.replace(CITATION_PATTERN, (match, rawIndex) => {
+      return segment.replace(/([ \t]*)\[(\d{1,4})\](?!\()/g, (_match, space, rawIndex) => {
         const index = Number(rawIndex);
-        return sourceForCitation(sources, index) ? `[${index}](#source-${index})` : match;
+        return sourceForCitation(sources, index) ? `${space}[${index}](#source-${index})` : "";
       });
     })
     .join("");

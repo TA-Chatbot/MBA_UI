@@ -4,7 +4,6 @@ import { FaClipboardCheck, FaPlus, FaTrash } from "react-icons/fa";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import DocumentSelector from "../components/DocumentSelector";
-import SourceReferences from "../components/SourceReferences";
 import { AgentJobProgress, ArtifactActions, ArtifactFailureState } from "../components/AgentJobUi";
 import { friendlyArtifactMessage, logArtifactFailure } from "../utils/artifactErrors";
 import useAgentWorkspaces from "../hooks/useAgentWorkspaces";
@@ -209,7 +208,6 @@ export default function RubricEvaluationPage() {
                   })}
                 </div>
 
-                <section className="rounded-lg bg-white p-6 shadow-sm"><SourceReferences sources={output.evidence || artifact.evidence || []} /></section>
               </>
             )}
           </section>
