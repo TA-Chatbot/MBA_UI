@@ -4,7 +4,6 @@ import react from '@vitejs/plugin-react';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const authProxyTarget = env.VITE_DEV_PROXY_AUTH_TARGET || 'http://localhost:4559';
-  const mbaProxyTarget = env.VITE_DEV_PROXY_MBA_TARGET || 'http://localhost:4558';
 
   return {
     base: '/mini/',
@@ -20,17 +19,12 @@ export default defineConfig(({ mode }) => {
       // Allow serving behind arbitrary reverse-proxy domains.
       // This prevents host-header blocks when running through custom domains.
       allowedHosts: true,
-      // Local dev proxy: route same-origin requests to backend services.
+      // Dev proxy to MBA_BE only. MBA_API has no auth, so it is never proxied: browsers reach it through MBA_BE.
       proxy: {
         '/auth_mini': {
           target: authProxyTarget,
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/auth_mini/, ''),
-        },
-        '/mba_mini': {
-          target: mbaProxyTarget,
-          changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/mba_mini/, ''),
         },
       },
     },
