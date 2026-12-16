@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { FaCompress, FaExpand, FaSearchMinus, FaSearchPlus } from "react-icons/fa";
-import SourceRefChips from "./SourceRefChips";
 
 const COL = 240; // distance between levels
 const ROW = 60; // distance between leaves
@@ -59,7 +58,7 @@ function layout(root, childrenByParent, expanded) {
 }
 
 /** `onExpandNode(node)`, when given, asks the AI for deeper sub-ideas of a node and resolves to how many were added. */
-export default function MindmapTreeView({ output, sources = [], title = "Mindmap tổng kết", className = "", onExpandNode }) {
+export default function MindmapTreeView({ output, title = "Mindmap tổng kết", className = "", onExpandNode }) {
   const nodes = output?.nodes || [];
   const { root, childrenByParent } = useMemo(() => buildTree(nodes), [nodes]);
   // The root and its main branches show first; a branch opens with its +/− button.
@@ -197,13 +196,7 @@ export default function MindmapTreeView({ output, sources = [], title = "Mindmap
           </div>
         </div>
         <div className={`border-t border-slate-200 bg-slate-50 p-5 lg:border-l lg:border-t-0 ${full ? "max-h-[40vh] overflow-auto lg:max-h-none" : ""}`} aria-live="polite">
-          <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-            <h4 className="min-w-0 break-words font-semibold text-slate-900">{selected.label}</h4>
-            <div className="flex shrink-0 items-center gap-1">
-              {selected.citation && <span className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-500">{selected.citation}</span>}
-              <SourceRefChips sourceRefs={selected.source_refs} sources={sources} />
-            </div>
-          </div>
+          <h4 className="min-w-0 break-words font-semibold text-slate-900">{selected.label}</h4>
           {selected.description && <p className="mt-2 text-sm leading-6 text-slate-600">{selected.description}</p>}
           {onExpandNode && (
             <button type="button" onClick={deepen} disabled={deepening} className="mt-4 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">

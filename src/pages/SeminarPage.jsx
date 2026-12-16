@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -49,7 +48,6 @@ function roleMeta(role) {
 }
 
 function sourceProviderLabel(provider) {
-  if (provider === "internal") return "Tài liệu nội bộ";
   if (provider === "arxiv") return "arXiv";
   if (provider === "semantic_scholar") return "Semantic Scholar";
   if (provider === "google") return "Google";
@@ -57,21 +55,18 @@ function sourceProviderLabel(provider) {
 }
 
 function SourceCard({ source }) {
-  const isExternal = source.provider && source.provider !== "internal";
   return (
-    <div id={`seminar-source-${source.citation_id}`} className={`scroll-mt-28 border bg-white p-3 text-sm ${isExternal ? "border-blue-200" : "border-slate-200"}`}>
+    <div id={`seminar-source-${source.citation_id}`} className="scroll-mt-28 border border-blue-200 bg-white p-3 text-sm">
       <div className="flex gap-2">
         <span className="font-bold text-blue-700">[{source.citation_id}]</span>
         <strong className="line-clamp-2 min-w-0 leading-5 text-slate-700">{source.title}</strong>
       </div>
       <p className="mt-1 flex flex-wrap gap-1.5 pl-6 text-xs text-slate-500">
-        <span className={`rounded px-1.5 py-0.5 font-semibold ${isExternal ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"}`}>{sourceProviderLabel(source.provider)}</span>
-        {source.page ? <span>Trang {source.page}</span> : null}
+        <span className="rounded bg-blue-50 px-1.5 py-0.5 font-semibold text-blue-700">{sourceProviderLabel(source.provider)}</span>
         {source.published_date ? <span>{source.published_date}</span> : null}
         {source.citation_count ? <span>{source.citation_count} trích dẫn</span> : null}
       </p>
       <div className="mt-2 flex flex-wrap gap-3 pl-6">
-        {source.document_id && <Link target="_blank" to={`/document-viewer/${source.document_id}?page=${source.page || 1}`} className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700">Xem tài liệu <ExternalLink size={12} /></Link>}
         {source.url && <a href={source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700">Mở nguồn <ExternalLink size={12} /></a>}
         {source.pdf_url && <a href={source.pdf_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700">PDF <ExternalLink size={12} /></a>}
       </div>
@@ -214,9 +209,10 @@ export default function SeminarPage() {
   const state = session?.state;
   const isFinished = state?.status === "completed";
   const canSend = state?.status === "active";
-  const sources = useMemo(() => [...new Map((state?.evidence || []).map((source) => [source.citation_id, source])).values()], [state?.evidence]);
-  const externalSources = useMemo(() => sources.filter((source) => source.provider && source.provider !== "internal"), [sources]);
-  const internalSources = useMemo(() => sources.filter((source) => !source.provider || source.provider === "internal"), [sources]);
+  // Only public academic sources are shown: the course's own documents are private.
+  const sources = useMemo(() => [...new Map((state?.evidence || [])
+    .filter((source) => source.provider && source.provider !== "internal")
+    .map((source) => [source.citation_id, source])).values()], [state?.evidence]);
 
   function messagesFromSession(currentSession) {
     const currentState = currentSession?.state || {};
@@ -338,22 +334,10 @@ export default function SeminarPage() {
                   <section><h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800"><Check size={17} /> Chương trình</h3><ol className="space-y-3">{state.agenda?.map((item, index) => <li key={`${item}-${index}`} className="flex gap-3 text-sm leading-5 text-slate-600"><span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-[10px] font-bold text-slate-600">{index + 1}</span><span>{item}</span></li>)}</ol></section>
                   <section>
                     <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800"><FileText size={17} /> Nguồn nghiên cứu <span className="ml-auto text-xs font-normal text-slate-400">{sources.length}</span></h3>
-                    <div className="mb-3 grid grid-cols-2 gap-2 text-xs">
-                      <div className="rounded bg-blue-50 px-2 py-1.5 font-semibold text-blue-700">Ngoài: {externalSources.length}</div>
-                      <div className="rounded bg-slate-100 px-2 py-1.5 font-semibold text-slate-600">Nội bộ: {internalSources.length}</div>
-                    </div>
-                    {sources.length ? (
-                      <div className="space-y-4">
-                        <div>
-                          <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase text-blue-700"><Globe2 size={13} /> Nguồn học thuật bên ngoài</div>
-                          {externalSources.length ? <div className="space-y-2">{externalSources.map((source) => <SourceCard key={`${source.provider}-${source.external_id || source.citation_id}`} source={source} />)}</div> : <p className="text-xs text-slate-500">Chưa tìm thấy hoặc chưa chọn được nguồn bên ngoài phù hợp.</p>}
-                        </div>
-                        <div>
-                          <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase text-slate-600"><BookOpen size={13} /> Tài liệu nội bộ</div>
-                          {internalSources.length ? <div className="space-y-2">{internalSources.map((source) => <SourceCard key={`${source.provider}-${source.external_id || source.citation_id}`} source={source} />)}</div> : <p className="text-xs text-slate-500">Không có nguồn nội bộ được trích dẫn.</p>}
-                        </div>
-                      </div>
-                    ) : <p className="text-sm text-slate-500">Chưa có nguồn được trích dẫn.</p>}
+                    <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase text-blue-700"><Globe2 size={13} /> Nguồn học thuật bên ngoài</div>
+                    {sources.length
+                      ? <div className="space-y-2">{sources.map((source) => <SourceCard key={`${source.provider}-${source.external_id || source.citation_id}`} source={source} />)}</div>
+                      : <p className="text-xs text-slate-500">Chưa tìm thấy hoặc chưa chọn được nguồn bên ngoài phù hợp.</p>}
                   </section>
                 </div>
               </aside>

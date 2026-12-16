@@ -32,9 +32,7 @@ const ChatUI = () => {
   const [canSelectTerm, setCanSelectTerm] = useState(false);
   const [chatHistories, setChatHistories] = useState({});
   const [isSpeakerActive, setIsSpeakerActive] = useState(false);
-  const [isSourcePopupOpen, setIsSourcePopupOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [selectedSources, setSelectedSources] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [groups, setGroups] = useState([]);
@@ -86,8 +84,7 @@ const ChatUI = () => {
               id: 1,
               text: `Rất vui được gặp bạn, mình là LISA, trợ lí cho môn học ${getChatbotLabel(chatbot)}. Mình có thể giúp gì cho bạn không?`,
               sender: "bot",
-              timestamp: new Date().toLocaleTimeString(),
-              sources: []
+              timestamp: new Date().toLocaleTimeString()
             }
           ];
         });
@@ -102,7 +99,7 @@ const ChatUI = () => {
         setChatbots(defaultChatbots);
         setChatHistories({
           0: [
-            { id: 1, text: "Rất vui được gặp bạn, mình là LISA, trợ lí AI. Mình có thể giúp gì cho bạn không?", sender: "bot", timestamp: new Date().toLocaleTimeString(), sources: [] }
+            { id: 1, text: "Rất vui được gặp bạn, mình là LISA, trợ lí AI. Mình có thể giúp gì cho bạn không?", sender: "bot", timestamp: new Date().toLocaleTimeString() }
           ]
         });
       } finally {
@@ -189,11 +186,6 @@ const ChatUI = () => {
     } catch (error) {
       console.error("Error speaking text:", error);
     }
-  };
-
-  const toggleSourcePopup = (sources) => {
-    setSelectedSources(sources || []);
-    setIsSourcePopupOpen(!isSourcePopupOpen);
   };
 
   const renderIntroduction = () => {
@@ -429,41 +421,12 @@ const ChatUI = () => {
           isSpeakerActive={isSpeakerActive}
           toggleSpeaker={toggleSpeaker}
           speakText={speakText}
-          toggleSourcePopup={toggleSourcePopup}
           isLoading={isLoading}
           setIsLoading={setIsLoading}
           messages={chatHistories[currentChat.id] || []}
           onSendMessage={(newMessage) => handleSendMessage(currentChat.id, newMessage)}
         />
       </div>
-
-      {/* Source Popup */}
-      {isSourcePopupOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-lg max-w-md w-full m-4">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold">Sources</h3>
-              <button
-                onClick={() => toggleSourcePopup([])}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                ×
-              </button>
-            </div>
-            <div className="max-h-60 overflow-y-auto">
-              {selectedSources.length > 0 ? (
-                selectedSources.map((source, index) => (
-                  <div key={index} className="mb-2 p-2 bg-gray-100 rounded">
-                    <p className="text-sm">{source}</p>
-                  </div>
-                ))
-              ) : (
-                <p className="text-gray-500">Không có nguồn tham khảo</p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

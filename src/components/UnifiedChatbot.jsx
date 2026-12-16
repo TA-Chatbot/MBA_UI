@@ -80,7 +80,7 @@ const MD_COMPONENTS = {
 // Một row là hàm thuần của `message`. memo() so sánh shallow prop `message`:
 // khi stream token, applyBotUpdate chỉ thay object của bubble đang chạy nên
 // các tin nhắn còn lại giữ nguyên identity và bỏ qua được re-render.
-const ChatMessageRow = memo(function ChatMessageRow({ message, onShowSources }) {
+const ChatMessageRow = memo(function ChatMessageRow({ message }) {
   const mdText = useMemo(() => preprocessMath(message.text || ''), [message.text]);
   const isUser = message.sender === "user";
 
@@ -105,12 +105,6 @@ const ChatMessageRow = memo(function ChatMessageRow({ message, onShowSources }) 
             {message.historyId && <span className="text-xs opacity-70">📜 </span>}
             {message.streaming ? 'Đang trả lời...' : message.timestamp}
           </p>
-          {!isUser && Array.isArray(message.sources) && message.sources.length > 0 && <button
-            type="button"
-            onClick={() => onShowSources?.(message.sources)}
-            className="ml-3 rounded-full px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
-            aria-label={`Xem ${message.sources.length} nguồn tài liệu`}
-          ><BookOpen size={13} className="mr-1 inline" />Nguồn ({message.sources.length})</button>}
           {/* {message.sender === "bot" && (
             <div className="flex items-center space-x-2">
               <button
@@ -123,14 +117,6 @@ const ChatMessageRow = memo(function ChatMessageRow({ message, onShowSources }) 
                   <FaVolumeMute className="w-4 h-4" />
                 )}
               </button>
-              {message.sources && (
-                <button
-                  onClick={() => toggleSourcePopup(message.sources)}
-                  className="text-blue-500 hover:underline focus:outline-none"
-                >
-                  View Sources
-                </button>
-              )}
             </div>
           )} */}
         </div>
@@ -144,7 +130,6 @@ const UnifiedChatbot = ({
   isSpeakerActive,
   toggleSpeaker,
   speakText,
-  toggleSourcePopup,
   isLoading,
   setIsLoading,
 }) => {
@@ -246,7 +231,6 @@ const UnifiedChatbot = ({
 
       // Xử lý response của bot
       let botText = "";
-      let sources = [];
 
       if (typeof chatItem.response === 'string') {
         botText = chatItem.response;
@@ -256,10 +240,6 @@ const UnifiedChatbot = ({
         } else {
           botText = JSON.stringify(chatItem.response);
         }
-
-        if (chatItem.response.sources && Array.isArray(chatItem.response.sources)) {
-          sources = chatItem.response.sources;
-        }
       }
 
       // Thêm tin nhắn của bot
@@ -268,7 +248,6 @@ const UnifiedChatbot = ({
         text: botText,
         sender: "bot",
         timestamp: new Date(chatItem.timestamp).toLocaleTimeString(),
-        sources: sources,
         historyId: chatItem._id
       });
     });
@@ -412,17 +391,6 @@ const UnifiedChatbot = ({
     }
   }, [username, chatbotConfig.source, rememberSessionId, showToastNotification]);
 
-  const formatSourceLabels = useCallback((rawSources) => {
-    if (!Array.isArray(rawSources)) return [];
-    return rawSources.map((source) => {
-      if (typeof source === 'string') return source;
-      const name = source.file_name || source.file_path || 'Tài liệu';
-      const snippet = source.text || source.section_summary || '';
-      const short = String(snippet).length > 200 ? `${String(snippet).slice(0, 200)}...` : snippet;
-      return short ? `${name}: ${short}` : name;
-    });
-  }, []);
-
   const handleSendMessage = useCallback(async (overrideText = null, options = {}) => {
     const questionText = String(overrideText ?? inputMessage).trim();
     const completedStudentTurns = messages.filter((message) => message.sender === "user" && !message.modeControl).length;
@@ -461,7 +429,6 @@ const UnifiedChatbot = ({
             text: result.text,
             sender: "bot",
             timestamp: new Date().toLocaleTimeString(),
-            sources: Object.entries(result.source || {}).map(([key, value]) => `${key}: ${value}`),
           };
           setMessages(prev => [...prev, botResponse]);
           if (isSpeakerActive) speakText(botResponse.text);
@@ -488,7 +455,6 @@ const UnifiedChatbot = ({
             text: '',
             sender: 'bot',
             timestamp: new Date().toLocaleTimeString(),
-            sources: [],
             streaming: true,
           }]);
         };
@@ -523,7 +489,6 @@ const UnifiedChatbot = ({
           fullText = text;
           applyBotUpdate({
             text: text || 'Không nhận được phản hồi.',
-            sources: formatSourceLabels(answerPayload.sources || []),
             streaming: false,
           });
           if (text && isSpeakerActive) speakText(text);
@@ -596,17 +561,12 @@ const UnifiedChatbot = ({
                   fullText += event.content;
                   gotFirstToken = true;
                   applyBotUpdate({ text: fullText, streaming: true });
-                } else if (stage === 'sources' && Array.isArray(event.sources)) {
-                  if (gotFirstToken) {
-                    applyBotUpdate({ sources: formatSourceLabels(event.sources) });
-                  }
                 } else if (stage === 'complete') {
                   const finalText = event.response || fullText;
                   fullText = finalText || fullText;
                   if (fullText) {
                     applyBotUpdate({
                       text: fullText,
-                      sources: formatSourceLabels(event.sources || []),
                       streaming: false,
                     });
                   }
@@ -647,7 +607,7 @@ const UnifiedChatbot = ({
         if (chatbotConfig.id !== 0) loadCourseSessions();
       }
     }
-  }, [inputMessage, isLoading, messages, selectedMode, chatbotConfig.id, chatbotConfig.name, chatbotConfig.source, username, sessionId, ensureSessionId, rememberSessionId, isSpeakerActive, speakText, setIsLoading, formatSourceLabels, loadCourseSessions]);
+  }, [inputMessage, isLoading, messages, selectedMode, chatbotConfig.id, chatbotConfig.name, chatbotConfig.source, username, sessionId, ensureSessionId, rememberSessionId, isSpeakerActive, speakText, setIsLoading, loadCourseSessions]);
 
   const handleKeyPress = useCallback((e) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -1096,7 +1056,7 @@ const UnifiedChatbot = ({
         )}
         <div className="relative z-10 mx-auto max-w-3xl space-y-7">
           {messages.map((message) => (
-            <ChatMessageRow key={message.id} message={message} onShowSources={toggleSourcePopup} />
+            <ChatMessageRow key={message.id} message={message} />
           ))}
         </div>
         {isLoading && (

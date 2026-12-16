@@ -14,13 +14,11 @@ vi.mock('../services/documentApi', () => ({
   fetchMaterialReading: vi.fn(),
   reportMaterialReading: vi.fn(),
   fetchMaterialReadingStats: vi.fn(),
-  listDocuments: vi.fn(),
-  buildDocumentPreviewUrl: (id) => `/mini/document-viewer/${id}`,
 }));
 
 import MaterialsPage from '../pages/MaterialsPage';
 import {
-  buildCourseMaterials, expandCourseMindmapNode, fetchCourseMaterials, fetchMaterialReading, fetchMaterialReadingStats, listDocuments, reportMaterialReading,
+  buildCourseMaterials, expandCourseMindmapNode, fetchCourseMaterials, fetchMaterialReading, fetchMaterialReadingStats, reportMaterialReading,
 } from '../services/documentApi';
 
 const READY = {
@@ -45,7 +43,6 @@ describe('MaterialsPage', () => {
     vi.clearAllMocks();
     asRole('user');
     fetchCourseMaterials.mockResolvedValue(READY);
-    listDocuments.mockResolvedValue([{ id: 5, original_filename: 'Chương 2.pdf' }, { id: 4, original_filename: 'Chương 1.pdf' }]);
     fetchMaterialReading.mockResolvedValue({});
     reportMaterialReading.mockResolvedValue({});
   });
@@ -178,9 +175,10 @@ describe('MaterialsPage', () => {
     expect(screen.getByRole('button', { name: 'Thử tạo lại' })).toBeInTheDocument();
   });
 
-  it('vẫn có đường mở từng tài liệu gốc', async () => {
+  it('không có đường mở tài liệu gốc: tài liệu của môn là riêng tư', async () => {
     render(<MaterialsPage />);
-    fireEvent.click(await screen.findByText('Tài liệu của môn (2)'));
-    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Chương 1.pdf', 'Chương 2.pdf']);
+    await screen.findByText('Môn học trình bày nền tảng của quản trị.');
+    expect(screen.queryByText(/Tài liệu của môn \(/)).toBeNull();
+    expect(screen.queryAllByRole('link')).toEqual([]);
   });
 });

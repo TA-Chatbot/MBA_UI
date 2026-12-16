@@ -5,7 +5,6 @@ import ReactMarkdown from 'react-markdown';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import AddSourceModal from '../components/AddSourceModal';
-import SourceList from '../components/SourceList';
 import { API_ENDPOINTS } from '../config/api';
 
 
@@ -145,8 +144,7 @@ const EditPage = () => {
         id: uuidv4(),
         text: `Xin chào! Tôi là trợ lý AI cho môn ${chatbot.name}. Tôi có thể giúp gì cho bạn?`,
         sender: 'bot',
-        timestamp: new Date().toLocaleTimeString(),
-        sources: []
+        timestamp: new Date().toLocaleTimeString()
       }
     ]);
   };
@@ -179,25 +177,11 @@ const EditPage = () => {
         });
         const result = await response.json();
 
-        // Parse sources to match the expected format
-        const sources = result.answer.sources.map(source => ({
-          id: source.id || uuidv4(),
-          text: source.text || source.content || '',
-          file_name: source.file_name || 'Unknown',
-          file_type: source.file_type || 'text',
-          file_size: source.file_size || 0,
-          creation_date: source.creation_date || new Date().toISOString().split('T')[0],
-          last_modified_date: source.last_modified_date || new Date().toISOString().split('T')[0],
-          score: source.score || 0.5,
-          section_summary: source.section_summary || ''
-        }));
-
         const botResponse = {
           id: uuidv4(),
           text: result.answer.response,
           sender: "bot",
           timestamp: new Date().toLocaleTimeString(),
-          sources: sources,
         };
         setMessages(prev => [...prev, botResponse]);
 
@@ -207,8 +191,7 @@ const EditPage = () => {
           id: uuidv4(),
           text: "Lỗi kết nối đến server. Vui lòng thử lại sau.",
           sender: "bot",
-          timestamp: new Date().toLocaleTimeString(),
-          sources: []
+          timestamp: new Date().toLocaleTimeString()
         };
         setMessages(prev => [...prev, errorMessage]);
       } finally {
@@ -414,12 +397,6 @@ const EditPage = () => {
                         </div>
                       )}
 
-                      {/* Sources */}
-                      {message.sources && message.sources.length > 0 && (
-                        <SourceList
-                          sources={message.sources}
-                        />
-                      )}
                     </div>
                   </div>
                 ))}

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { FaCheck, FaFileAlt, FaFolderOpen, FaSearch, FaSpinner, FaTimes } from "react-icons/fa";
 import { API_ENDPOINTS } from "../config/api";
-import { buildDocumentPreviewUrl } from "../services/documentApi";
 
 const STATUS_LABELS = {
   indexed: "Sẵn sàng",
@@ -148,16 +147,6 @@ export default function DocumentSelector({ workspaceId, value = [], onChange, di
     if (!next.length) setScope("all");
   }
 
-  function openDocument(document) {
-    const documentId = Number(document?.id);
-    if (!Number.isInteger(documentId) || documentId <= 0) return;
-    window.open(
-      buildDocumentPreviewUrl(documentId),
-      "_blank",
-      "noopener,noreferrer",
-    );
-  }
-
   return <fieldset disabled={disabled} className="min-w-0 space-y-3">
     <legend className="text-sm font-semibold text-slate-800">Nguồn tài liệu</legend>
     <div className="grid grid-cols-2 rounded-lg border border-slate-300 bg-slate-50 p-1 text-sm">
@@ -175,7 +164,7 @@ export default function DocumentSelector({ workspaceId, value = [], onChange, di
       {selectedDocuments.length ? <div className="max-h-36 overflow-y-auto">
         {selectedDocuments.map((document) => <div key={document.id} className="flex items-center gap-3 border-b border-slate-100 px-4 py-2.5 last:border-b-0">
           <FaFileAlt className="shrink-0 text-slate-400" />
-          <button type="button" onClick={() => openDocument(document)} className="min-w-0 flex-1 truncate text-left text-sm font-medium text-slate-700 hover:text-red-600 hover:underline" title="Xem tài liệu">{documentName(document)}</button>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-700" title={documentName(document)}>{documentName(document)}</span>
           <button type="button" title="Bỏ tài liệu" onClick={() => removeSelected(document.id)} className="inline-flex size-8 shrink-0 items-center justify-center rounded text-slate-400 hover:bg-red-50 hover:text-red-600"><FaTimes /></button>
         </div>)}
       </div> : <button type="button" onClick={openPicker} className="flex w-full items-center justify-center gap-2 px-4 py-5 text-sm font-semibold text-red-600"><FaFolderOpen /> Chọn ít nhất một tài liệu</button>}

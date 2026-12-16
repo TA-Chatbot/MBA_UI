@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FaArrowRight, FaBookOpen, FaChartBar, FaCheckCircle, FaExternalLinkAlt, FaFileAlt, FaProjectDiagram, FaSyncAlt } from "react-icons/fa";
+import { FaArrowRight, FaBookOpen, FaChartBar, FaCheckCircle, FaFileAlt, FaProjectDiagram, FaSyncAlt } from "react-icons/fa";
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import MindmapTreeView from "../components/MindmapTreeView";
 import useAgentWorkspaces from "../hooks/useAgentWorkspaces";
 import {
-  buildCourseMaterials, buildDocumentPreviewUrl, expandCourseMindmapNode, fetchCourseMaterials, fetchMaterialReading,
-  fetchMaterialReadingStats, listDocuments, reportMaterialReading,
+  buildCourseMaterials, expandCourseMindmapNode, fetchCourseMaterials, fetchMaterialReading,
+  fetchMaterialReadingStats, reportMaterialReading,
 } from "../services/documentApi";
 
 const POLL_MS = 4000;
@@ -15,7 +15,6 @@ const OVERVIEW_BLOCKS = [
   ["importantPoints", "Luận điểm quan trọng"], ["reviewQuestions", "Câu hỏi tự kiểm tra"],
 ];
 const withoutExtension = (title) => title.replace(/\.[A-Za-z0-9]{2,5}$/, "");
-const documentName = (document) => document.original_filename || document.filename || `Tài liệu ${document.id}`;
 // The API sends UTC without a zone suffix.
 const formatDate = (value) => value ? new Date(/Z|[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`).toLocaleString("vi-VN") : "";
 const Note = ({ children, tone = "slate" }) => <p role={tone === "red" ? "alert" : "status"} className={tone === "red" ? "rounded-lg bg-red-50 p-3 text-sm text-red-800" : "rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500"}>{children}</p>;
@@ -288,26 +287,6 @@ function Materials({ workspaceId, canBuild }) {
   </>;
 }
 
-function SourceDocuments({ workspaceId }) {
-  const [documents, setDocuments] = useState(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    setDocuments(null);
-    if (workspaceId) listDocuments(workspaceId, controller.signal).then(setDocuments).catch(() => setDocuments([]));
-    return () => controller.abort();
-  }, [workspaceId]);
-  if (!documents?.length) return null;
-  return <details className="mt-8 rounded-lg border border-slate-200 bg-white p-4">
-    <summary className="cursor-pointer font-semibold text-slate-800">Tài liệu của môn ({documents.length})</summary>
-    <ul className="mt-3 grid gap-1 sm:grid-cols-2">
-      {[...documents].sort((a, b) => documentName(a).localeCompare(documentName(b), "vi", { numeric: true, sensitivity: "base" })).map((document) =>
-        <li key={document.id}><a href={buildDocumentPreviewUrl(document.id)} target="_blank" rel="noreferrer" className="flex items-start gap-2 rounded px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-red-700">
-          <FaFileAlt className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" /><span className="min-w-0 break-words">{documentName(document)}</span><FaExternalLinkAlt className="mt-1 shrink-0 text-slate-300" size={10} aria-hidden="true" />
-        </a></li>)}
-    </ul>
-  </details>;
-}
-
 export default function MaterialsPage() {
   const { workspaces, loading: loadingWorkspaces, error: workspaceError } = useAgentWorkspaces();
   const [workspaceId, setWorkspaceId] = useState("");
@@ -331,7 +310,6 @@ export default function MaterialsPage() {
         </select>
       </label>
       {workspaceId && <section aria-label="Học liệu của môn"><Materials key={workspaceId} workspaceId={workspaceId} canBuild={canBuild} /></section>}
-      <SourceDocuments workspaceId={workspaceId} />
     </main><Footer /></div>
   );
 }

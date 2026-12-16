@@ -155,11 +155,3 @@ export async function downloadDocument(documentId, fallbackFilename = "document"
   anchor.remove();
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }
-
-export function buildDocumentPreviewUrl(documentId, page = 0) {
-  const base = import.meta.env.BASE_URL || "/";
-  const params = new URLSearchParams();
-  if (Number(page) > 0) params.set("page", String(Math.floor(Number(page))));
-  const query = params.toString();
-  return `${base}document-viewer/${documentId}${query ? `?${query}` : ""}`;
-}
