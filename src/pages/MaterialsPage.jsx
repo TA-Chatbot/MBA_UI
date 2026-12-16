@@ -3,10 +3,11 @@ import { FaArrowRight, FaBookOpen, FaChartBar, FaCheckCircle, FaFileAlt, FaProje
 import Navbar from "./Navbar";
 import Footer from "./Footer";
 import MindmapTreeView from "../components/MindmapTreeView";
+import ReadingStats from "../components/ReadingStats";
 import useAgentWorkspaces from "../hooks/useAgentWorkspaces";
 import {
   buildCourseMaterials, expandCourseMindmapNode, fetchCourseMaterials, fetchMaterialReading,
-  fetchMaterialReadingStats, reportMaterialReading,
+  reportMaterialReading,
 } from "../services/documentApi";
 
 const POLL_MS = 4000;
@@ -147,58 +148,7 @@ function Textbook({ summary, workspaceId, progress, onProgress }) {
   </div>;
 }
 
-const formatDuration = (seconds) => {
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 1) return seconds ? "< 1 phút" : "0 phút";
-  return minutes < 60 ? `${minutes} phút` : `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút`;
-};
-
-function ReadingStats({ workspaceId }) {
-  const [state, setState] = useState({ loading: true, data: null, error: "" });
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchMaterialReadingStats(workspaceId, controller.signal)
-      .then((data) => setState({ loading: false, data, error: "" }))
-      .catch((error) => { if (error.name !== "AbortError") setState({ loading: false, data: null, error: error.message }); });
-    return () => controller.abort();
-  }, [workspaceId]);
-  if (state.loading) return <p role="status" className="text-slate-500">Đang tải thống kê…</p>;
-  if (state.error) return <Note tone="red">{state.error}</Note>;
-  const { sections, enrolled, per_section: perSection, students } = state.data;
-  const title = (id) => id === OVERVIEW ? "Tổng quan môn học" : withoutExtension(id);
-  const percent = (count) => enrolled ? `${Math.round(count * 100 / enrolled)}%` : "–";
-  const finishedAll = students.filter((student) => student.completed === sections.length).length;
-  const cell = "border-b border-slate-100 px-3 py-2";
-
-  return <div className="space-y-6">
-    <div className="grid gap-3 sm:grid-cols-3">
-      {[["Sinh viên của môn", enrolled], ["Đã mở giáo trình", `${students.length} (${percent(students.length)})`], ["Đọc hết mọi phần", `${finishedAll} (${percent(finishedAll)})`]].map(([label, value]) =>
-        <div key={label} className="rounded-lg border border-slate-200 bg-white p-4"><div className="text-sm text-slate-500">{label}</div><div className="mt-1 text-2xl font-bold text-slate-900">{value}</div></div>)}
-    </div>
-    <section aria-label="Theo từng phần" className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-slate-50 text-slate-600"><tr><th className={cell}>Phần</th><th className={cell}>Đã mở</th><th className={cell}>Đọc hết</th><th className={cell}>Tỉ lệ đọc hết</th></tr></thead>
-        <tbody>{perSection.map((row) => <tr key={row.section}>
-          <td className={cell}>{title(row.section)}</td><td className={cell}>{row.readers}</td><td className={cell}>{row.completed}</td><td className={cell}>{percent(row.completed)}</td>
-        </tr>)}</tbody>
-      </table>
-    </section>
-    <section aria-label="Theo từng sinh viên" className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-      {students.length === 0 ? <p className="p-6 text-center text-slate-500">Chưa có sinh viên nào mở giáo trình.</p> : <table className="w-full text-left text-sm">
-        <thead className="bg-slate-50 text-slate-600"><tr><th className={cell}>Sinh viên</th><th className={cell}>Đã đọc hết</th><th className={cell}>Thời gian đọc</th><th className={cell}>Lần đọc gần nhất</th></tr></thead>
-        <tbody>{students.map((student) => <tr key={student.username}>
-          <td className={cell}><div className="font-medium text-slate-900">{student.full_name || student.username}</div>{student.full_name && <div className="text-xs text-slate-500">{student.username}</div>}</td>
-          <td className={cell} title={sections.filter((id) => !student.sections[id]?.completed_at).map((id) => `Chưa xong: ${title(id)}`).join("\n")}>
-            {student.completed}/{sections.length}
-            <div className="mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-green-600" style={{ width: `${student.completed * 100 / sections.length}%` }} /></div>
-          </td>
-          <td className={cell}>{formatDuration(student.seconds)}</td>
-          <td className={cell}>{formatDate(student.last_at)}</td>
-        </tr>)}</tbody>
-      </table>}
-    </section>
-  </div>;
-}
+const sectionTitle = (id) => (id === OVERVIEW ? "Tổng quan môn học" : withoutExtension(id));
 
 function Materials({ workspaceId, canBuild }) {
   const [state, setState] = useState({ loading: true, data: null, error: "" });
@@ -283,7 +233,7 @@ function Materials({ workspaceId, canBuild }) {
     {tab === "mindmap" && (data.mindmap
       ? <MindmapTreeView output={data.mindmap} title="Bản đồ tư duy của môn học" onExpandNode={canBuild ? expandNode : undefined} />
       : <Note>Chưa dựng được bản đồ tư duy cho môn này. {canBuild ? "Hãy cập nhật học liệu để thử lại." : ""}</Note>)}
-    {tab === "stats" && <ReadingStats workspaceId={workspaceId} />}
+    {tab === "stats" && <ReadingStats workspaceId={workspaceId} title={sectionTitle} formatDate={formatDate} />}
   </>;
 }
 

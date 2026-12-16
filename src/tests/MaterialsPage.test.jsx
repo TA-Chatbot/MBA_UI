@@ -108,29 +108,14 @@ describe('MaterialsPage', () => {
     expect(reportMaterialReading).toHaveBeenCalledWith('BAS1122', { section: 'overview', seconds: 5, completed: true });
   });
 
-  it('giảng viên xem thống kê sinh viên đọc giáo trình', async () => {
+  it('giảng viên xem thống kê đọc của môn', async () => {
     asRole('teacher');
-    fetchMaterialReadingStats.mockResolvedValue({
-      sections: ['overview', 'Chương 2.pdf'], enrolled: 4,
-      per_section: [{ section: 'overview', readers: 2, completed: 2 }, { section: 'Chương 2.pdf', readers: 1, completed: 0 }],
-      students: [
-        { username: 'b1', full_name: 'Nguyễn Văn A', seconds: 400, completed: 2, last_at: '2026-12-16T03:00:00', sections: {} },
-        { username: 'b2', full_name: '', seconds: 20, completed: 1, last_at: '2026-12-15T03:00:00', sections: { overview: { completed_at: 'x' } } },
-      ],
-    });
+    fetchMaterialReadingStats.mockResolvedValue({ sections: ['overview'], enrolled: 4, per_section: [{ section: 'overview', readers: 1, completed: 1, avg_seconds: 60 }],
+      students: [{ username: 'b1', full_name: 'Nguyễn Văn A', seconds: 60, completed: 1, last_at: '2026-12-16T03:00:00', sections: {} }], not_started: [], daily: [] });
     render(<MaterialsPage />);
     fireEvent.click(await screen.findByRole('tab', { name: /Thống kê đọc/ }));
     expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
     expect(fetchMaterialReadingStats).toHaveBeenCalledWith('BAS1122', expect.anything());
-    expect(screen.getByText('2 (50%)')).toBeInTheDocument();           // opened the textbook
-    expect(screen.getByText('1 (25%)')).toBeInTheDocument();           // read every section
-    const rows = within(screen.getByRole('region', { name: 'Theo từng phần' })).getAllByRole('row').map((row) => row.textContent);
-    expect(rows.slice(1)).toEqual(['Tổng quan môn học2250%', 'Chương 2100%']);
-    const students = within(screen.getByRole('region', { name: 'Theo từng sinh viên' })).getAllByRole('row');
-    expect(students[1]).toHaveTextContent('2/2');
-    expect(students[1]).toHaveTextContent('7 phút');
-    expect(students[2]).toHaveTextContent('b2');
-    expect(students[2]).toHaveTextContent('< 1 phút');
   });
 
   it('giảng viên đào sâu một ý của bản đồ tư duy bằng AI', async () => {
