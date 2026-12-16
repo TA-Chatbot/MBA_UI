@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import { API_ENDPOINTS } from '../config/api';
+import { getAuthHeaders } from '../utils/auth';
 import { exportStudentChatExcel } from '../utils/chatHistoryExport';
 import {
   FaComments,
@@ -268,10 +269,10 @@ const MessageManager = () => {
       const response = await fetch(
         API_ENDPOINTS.MBA_SOURCE_USERS(topic, usersLimit, offset),
         {
-          headers: {
+          headers: getAuthHeaders({
             'accept': 'application/json',
             'ngrok-skip-browser-warning': '69420'
-          }
+          })
         }
       );
 

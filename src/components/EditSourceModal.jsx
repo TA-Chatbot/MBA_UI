@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FaTimes, FaSave, FaSpinner } from 'react-icons/fa';
 import { API_ENDPOINTS } from '../config/api';
+import { getAuthHeaders } from '../utils/auth';
 
 const EditSourceModal = ({
   isOpen,
@@ -25,10 +26,10 @@ const EditSourceModal = ({
     try {
       const response = await fetch(API_ENDPOINTS.MBA_UPDATE_CHROMA, {
         method: 'POST',
-        headers: {
+        headers: getAuthHeaders({
           'accept': 'application/json',
           'Content-Type': 'application/json',
-        },
+        }),
         body: JSON.stringify({
           file_id: fileId,
           action: "update",
