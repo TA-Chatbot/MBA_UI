@@ -110,11 +110,12 @@ describe('MaterialsPage', () => {
 
   it('giảng viên xem thống kê đọc của môn', async () => {
     asRole('teacher');
-    fetchMaterialReadingStats.mockResolvedValue({ sections: ['overview'], enrolled: 4, per_section: [{ section: 'overview', readers: 1, completed: 1, avg_seconds: 60 }],
-      students: [{ username: 'b1', full_name: 'Nguyễn Văn A', seconds: 60, completed: 1, last_at: '2026-12-16T03:00:00', sections: {} }], not_started: [], daily: [] });
+    fetchMaterialReadingStats.mockResolvedValue({ sections: ['overview'], enrolled: 4, days: 0, readers: 1, finished_all: 1, avg_seconds: 60,
+      per_section: [{ section: 'overview', readers: 1, completed: 1, avg_seconds: 60 }], progress: [{ done: 0, count: 0 }, { done: 1, count: 1 }],
+      time: [{ from_minutes: 0, to_minutes: 5, count: 1 }], daily: [] });
     render(<MaterialsPage />);
     fireEvent.click(await screen.findByRole('tab', { name: /Thống kê đọc/ }));
-    expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
+    expect(await screen.findAllByText('1 (25%)')).toHaveLength(2);         // opened, and read every section
     expect(fetchMaterialReadingStats).toHaveBeenCalledWith('BAS1122', expect.anything(), 0);
   });
 

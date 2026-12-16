@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, LabelList, Legend, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
-import { FaChevronDown, FaChevronRight, FaFileExcel, FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
+import { FaFileExcel } from "react-icons/fa";
 import { AXIS_TICK, Block, ChartBox, GRID_STROKE, LEGEND_PROPS, SERIES, Segmented, Stat, TOOLTIP_STYLE } from "./performance/common";
 import { fetchMaterialReadingStats } from "../services/documentApi";
 import { downloadXlsx } from "../utils/excelExport";
@@ -8,22 +8,7 @@ import { downloadXlsx } from "../utils/excelExport";
 // Opened vs read to the end: one hue, two steps; validated as an ordinal pair (light end 2.77:1 on white).
 const OPENED = "#f87171";
 const COMPLETED = "#b91c1c";
-const TIME_BUCKETS = [[5, "< 5 phút"], [15, "5–15 phút"], [30, "15–30 phút"], [60, "30–60 phút"], [Infinity, "≥ 60 phút"]];
-const STATUS = { done: "Đã đọc hết", reading: "Đang đọc", none: "Chưa mở" };
-// With a period chosen, "none" means no reading in that period rather than never opened.
-const statusLabel = (status, days) => (status === "none" && days ? "Không đọc" : STATUS[status]);
 const PERIODS = [{ value: 7, label: "7 ngày" }, { value: 30, label: "30 ngày" }, { value: 90, label: "90 ngày" }, { value: 0, label: "Tất cả" }];
-const STATUS_RANK = { none: 0, reading: 1, done: 2 };
-const byName = (person) => person.full_name || person.username;
-const SORTS = {
-  name: (a, b) => byName(a).localeCompare(byName(b), "vi", { numeric: true, sensitivity: "base" }),
-  status: (a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status],
-  completed: (a, b) => a.completed - b.completed || a.seconds - b.seconds,
-  seconds: (a, b) => a.seconds - b.seconds,
-  last_at: (a, b) => String(a.last_at || "").localeCompare(String(b.last_at || "")),
-};
-const FIRST_DIRECTION = { name: "asc", status: "desc", completed: "desc", seconds: "desc", last_at: "desc" };
-const PAGE = 50;
 const cell = "border-b border-slate-100 px-3 py-2";
 
 export const formatDuration = (seconds) => {
@@ -54,32 +39,23 @@ function DataTable({ headers, rows }) {
   </details>;
 }
 
-/** Built from the stats payload: everything the charts, tiles and table show. */
+const timeLabel = ({ from_minutes: from, to_minutes: to }) => (to == null ? `≥ ${from} phút` : from === 0 ? `< ${to} phút` : `${from}–${to} phút`);
+
+/** Built from the aggregate stats payload: what the charts, tiles and tables show. */
 export function summarise(data, title) {
   const total = data.sections.length;
   const percent = (count) => (data.enrolled ? Math.round(count * 100 / data.enrolled) : 0);
-  const readers = data.students.map((student) => ({ ...student, status: student.completed >= total ? "done" : "reading" }));
-  const people = [...readers, ...data.not_started.map((student) => ({ ...student, seconds: 0, completed: 0, last_at: null, sections: {}, status: "none" }))];
-  // Only students who opened it: the never-opened count would dwarf every other column, and it has its own tile and filter.
-  const progress = Array.from({ length: total + 1 }, (_, done) => ({ done, name: `${done}/${total} phần`, count: readers.filter((student) => student.completed === done).length }));
-  const time = TIME_BUCKETS.map(([, name]) => ({ name, count: 0 }));
-  readers.forEach((student) => { time[TIME_BUCKETS.findIndex(([upTo]) => student.seconds / 60 < upTo)].count += 1; });
   return {
-    total, percent, people, progress, time,
+    total, percent,
     sections: data.per_section.map((row) => ({ ...row, name: title(row.section), openedPct: percent(row.readers), completedPct: percent(row.completed) })),
-    finishedAll: readers.filter((student) => student.status === "done").length,
-    avgSeconds: readers.length ? Math.round(readers.reduce((sum, student) => sum + student.seconds, 0) / readers.length) : 0,
+    progress: data.progress.map((bucket) => ({ ...bucket, name: `${bucket.done}/${total} phần` })),
+    time: data.time.map((bucket) => ({ ...bucket, name: timeLabel(bucket) })),
   };
 }
 
-export default function ReadingStats({ workspaceId, title, formatDate }) {
+export default function ReadingStats({ workspaceId, title }) {
   const [state, setState] = useState({ loading: true, data: null, error: "" });
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("all");
-  const [shown, setShown] = useState(PAGE);
-  const [open, setOpen] = useState(null);
   const [days, setDays] = useState(0);
-  const [sort, setSort] = useState({ key: "completed", dir: "desc" });
   useEffect(() => {
     const controller = new AbortController();
     setState((current) => ({ ...current, loading: true }));   // the previous numbers stay on screen, dimmed
@@ -89,14 +65,6 @@ export default function ReadingStats({ workspaceId, title, formatDate }) {
     return () => controller.abort();
   }, [workspaceId, days]);
   const stats = useMemo(() => (state.data ? summarise(state.data, title) : null), [state.data, title]);
-  const people = useMemo(() => {
-    if (!stats) return [];
-    const needle = query.trim().toLowerCase();
-    const sign = sort.dir === "asc" ? 1 : -1;
-    return stats.people.filter((person) => (status === "all" || person.status === status)
-      && (!needle || `${person.username} ${person.full_name}`.toLowerCase().includes(needle)))
-      .sort((a, b) => sign * SORTS[sort.key](a, b));
-  }, [stats, query, status, sort]);
 
   if (state.error) return <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{state.error}</p>;
   if (!state.data) return <p role="status" className="text-slate-500">Đang tải thống kê…</p>;
@@ -104,27 +72,17 @@ export default function ReadingStats({ workspaceId, title, formatDate }) {
   const { total, percent, sections } = stats;
   const pct = (value) => `${value}%`;
   const period = data.days ? ` trong ${data.days} ngày` : "";
-  const label = (value) => statusLabel(value, data.days);
-  // A plain function, not a component: a component defined here would remount and drop keyboard focus on every sort.
-  const sortHeader = (key, text) => {
-    const active = sort.key === key;
-    return <th className={cell} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
-      <button type="button" onClick={() => setSort((current) => (current.key === key ? { key, dir: current.dir === "asc" ? "desc" : "asc" } : { key, dir: FIRST_DIRECTION[key] }))}
-        className="inline-flex items-center gap-1 font-semibold hover:text-red-700">
-        {text}{active ? (sort.dir === "asc" ? <FaSortUp aria-hidden="true" /> : <FaSortDown aria-hidden="true" />) : <FaSort aria-hidden="true" className="text-slate-300" />}
-      </button>
-    </th>;
-  };
+  const idle = data.enrolled - data.readers;
 
   function exportExcel() {
     downloadXlsx({
       filename: `Thong_ke_doc_${workspaceId}${data.days ? `_${data.days}_ngay` : ""}.xlsx`,
       sheets: [
-        { sheetName: "Sinh viên", titleRows: [`THỐNG KÊ ĐỌC GIÁO TRÌNH MÔN ${workspaceId}${period.toUpperCase()}`, `Xuất lúc: ${new Date().toLocaleString("vi-VN")}`],
-          headers: ["Mã SV", "Họ tên", "Trạng thái", `Phần đã đọc hết (/${total})`, "Thời gian đọc (phút)", "Lần đọc gần nhất", ...data.sections.map(title)],
-          rows: stats.people.map((person) => [person.username, person.full_name, label(person.status), person.completed, Math.round(person.seconds / 60), formatDate(person.last_at),
-            ...data.sections.map((id) => (person.sections[id]?.completed_at ? "Đã đọc hết" : person.sections[id] ? "Đang đọc" : ""))]),
-          colWidths: [14, 26, 12, 16, 16, 20, ...data.sections.map(() => 16)] },
+        { sheetName: "Tổng quan", titleRows: [`THỐNG KÊ ĐỌC GIÁO TRÌNH MÔN ${workspaceId}${period.toUpperCase()}`, `Xuất lúc: ${new Date().toLocaleString("vi-VN")}`],
+          headers: ["Chỉ số", "Giá trị"], colWidths: [40, 20],
+          rows: [["Sinh viên của môn", data.enrolled], [data.days ? `Đọc${period}` : "Đã mở giáo trình", data.readers],
+            [`Đọc hết mọi phần${period}`, data.finished_all], [`Thời gian đọc trung bình${period}`, formatDuration(data.avg_seconds)],
+            ...stats.progress.map((bucket) => [`Đọc hết ${bucket.name}`, bucket.count]), ...stats.time.map((bucket) => [`Thời gian đọc ${bucket.name}`, bucket.count])] },
         { sheetName: "Theo phần", headers: ["Phần", "Đã mở", "Đọc hết", "Tỉ lệ đọc hết", "Thời gian TB"],
           rows: sections.map((row) => [row.name, row.readers, row.completed, pct(row.completedPct), formatDuration(row.avg_seconds)]), colWidths: [40, 10, 10, 14, 14] },
         { sheetName: "Theo ngày", headers: ["Ngày", "SV bắt đầu đọc", "Lượt đọc hết một phần"],
@@ -139,13 +97,16 @@ export default function ReadingStats({ workspaceId, title, formatDate }) {
       <p className="text-sm text-slate-500" aria-live="polite">
         {state.loading ? "Đang tải…" : data.days ? `Chỉ tính việc đọc trong ${data.days} ngày gần đây (giờ Việt Nam).` : "Tính toàn bộ việc đọc từ trước đến nay."}
       </p>
+      <button type="button" onClick={exportExcel} className="ml-auto inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:border-red-300">
+        <FaFileExcel className="text-green-700" aria-hidden="true" /> Xuất Excel
+      </button>
     </div>
     <div aria-busy={state.loading} className={`space-y-6 transition-opacity ${state.loading ? "opacity-60" : ""}`}>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Stat label="Sinh viên của môn" value={data.enrolled.toLocaleString("vi-VN")} />
-      <Stat label={data.days ? `Đọc${period}` : "Đã mở giáo trình"} value={`${data.students.length.toLocaleString("vi-VN")} (${pct(percent(data.students.length))})`} />
-      <Stat label={`Đọc hết mọi phần${period}`} value={`${stats.finishedAll.toLocaleString("vi-VN")} (${pct(percent(stats.finishedAll))})`} />
-      <Stat label={`Thời gian đọc trung bình${period}`} value={formatDuration(stats.avgSeconds)} hint={data.days ? "mỗi sinh viên có đọc" : "mỗi sinh viên đã mở"} />
+      <Stat label={data.days ? `Đọc${period}` : "Đã mở giáo trình"} value={`${data.readers.toLocaleString("vi-VN")} (${pct(percent(data.readers))})`} />
+      <Stat label={`Đọc hết mọi phần${period}`} value={`${data.finished_all.toLocaleString("vi-VN")} (${pct(percent(data.finished_all))})`} />
+      <Stat label={`Thời gian đọc trung bình${period}`} value={formatDuration(data.avg_seconds)} hint={data.days ? "mỗi sinh viên có đọc" : "mỗi sinh viên đã mở"} />
     </div>
 
     <section aria-label="Biểu đồ tiến độ theo từng phần" className="rounded-lg border border-slate-200 bg-white p-5">
@@ -191,7 +152,7 @@ export default function ReadingStats({ workspaceId, title, formatDate }) {
 
     <div className="grid gap-6 lg:grid-cols-2">
       <section aria-label="Biểu đồ phân bố tiến độ" className="rounded-lg border border-slate-200 bg-white p-5">
-        <Block title="Phân bố tiến độ" note={`Sinh viên ${data.days ? `có đọc${period}` : "đã mở giáo trình"}, theo số phần đã đọc hết${period} (trên ${total} phần). ${data.not_started.length.toLocaleString("vi-VN")} sinh viên ${data.days ? `không đọc${period}` : "chưa mở"} không tính ở đây.`} flush>
+        <Block title="Phân bố tiến độ" note={`Sinh viên ${data.days ? `có đọc${period}` : "đã mở giáo trình"}, theo số phần đã đọc hết${period} (trên ${total} phần). ${idle.toLocaleString("vi-VN")} sinh viên ${data.days ? `không đọc${period}` : "chưa mở"} không tính ở đây.`} flush>
           <ChartBox height={240} label="Số sinh viên theo số phần đã đọc hết">
             <BarChart data={stats.progress} margin={{ top: 20, right: 8, left: 0, bottom: 16 }}>
               <CartesianGrid vertical={false} stroke={GRID_STROKE} />
@@ -223,49 +184,6 @@ export default function ReadingStats({ workspaceId, title, formatDate }) {
         </Block>
       </section>
     </div>
-
-    <section aria-label="Theo từng sinh viên" className="rounded-lg border border-slate-200 bg-white">
-      <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 p-4">
-        <input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setShown(PAGE); }} placeholder="Tìm theo mã hoặc tên sinh viên"
-          aria-label="Tìm sinh viên" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm sm:max-w-xs" />
-        <Segmented label="Lọc theo trạng thái" value={status} onChange={(value) => { setStatus(value); setShown(PAGE); }}
-          options={[{ value: "all", label: "Tất cả" }, { value: "done", label: label("done") }, { value: "reading", label: label("reading") }, { value: "none", label: label("none") }]} />
-        <button type="button" onClick={exportExcel} className="ml-auto inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:border-red-300">
-          <FaFileExcel className="text-green-700" aria-hidden="true" /> Xuất Excel
-        </button>
-      </div>
-      <p className="px-4 pt-3 text-xs text-slate-500">{people.length.toLocaleString("vi-VN")} sinh viên</p>
-      {people.length === 0 ? <p className="p-6 text-center text-slate-500">Không có sinh viên nào phù hợp.</p> : <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-slate-600"><tr><th className={cell}><span className="sr-only">Chi tiết</span></th>{sortHeader("name", "Sinh viên")}{sortHeader("status", "Trạng thái")}{sortHeader("completed", "Đã đọc hết")}{sortHeader("seconds", "Thời gian đọc")}{sortHeader("last_at", "Lần đọc gần nhất")}</tr></thead>
-          <tbody>{people.slice(0, shown).map((person) => {
-            const expanded = open === person.username;
-            return [<tr key={person.username}>
-              <td className={cell}>{person.status !== "none" && <button type="button" onClick={() => setOpen(expanded ? null : person.username)} aria-expanded={expanded}
-                aria-label={`${expanded ? "Ẩn" : "Xem"} chi tiết ${person.full_name || person.username}`} className="text-slate-400 hover:text-red-700">{expanded ? <FaChevronDown /> : <FaChevronRight />}</button>}</td>
-              <td className={cell}><div className="font-medium text-slate-900">{person.full_name || person.username}</div>{person.full_name && <div className="text-xs text-slate-500">{person.username}</div>}</td>
-              <td className={cell}>{label(person.status)}</td>
-              <td className={`${cell} tabular-nums`}>{person.completed}/{total}
-                <div className="mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${person.completed * 100 / (total || 1)}%`, backgroundColor: COMPLETED }} /></div>
-              </td>
-              <td className={`${cell} tabular-nums`}>{formatDuration(person.seconds)}</td>
-              <td className={cell}>{formatDate(person.last_at) || "—"}</td>
-            </tr>, expanded && <tr key={`${person.username}-detail`}><td colSpan={6} className="bg-slate-50 px-6 py-3">
-              <ul className="grid gap-1 text-sm sm:grid-cols-2">{data.sections.map((id) => {
-                const reading = person.sections[id];
-                return <li key={id} className="flex items-start justify-between gap-3 rounded bg-white px-3 py-1.5">
-                  <span className="min-w-0 break-words text-slate-700">{title(id)}</span>
-                  <span className="shrink-0 text-xs text-slate-500">{reading?.completed_at ? `Đọc hết ${formatDate(reading.completed_at)}` : reading ? `Đang đọc · ${formatDuration(reading.seconds)}` : "Chưa mở"}</span>
-                </li>;
-              })}</ul>
-            </td></tr>];
-          })}</tbody>
-        </table>
-      </div>}
-      {people.length > shown && <div className="border-t border-slate-200 p-3 text-center">
-        <button type="button" onClick={() => setShown((count) => count + PAGE)} className="text-sm font-semibold text-red-700 hover:underline">Xem thêm {Math.min(PAGE, people.length - shown)} sinh viên</button>
-      </div>}
-    </section>
     </div>
   </div>;
 }

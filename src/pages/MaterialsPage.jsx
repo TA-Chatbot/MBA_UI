@@ -233,7 +233,7 @@ function Materials({ workspaceId, canBuild }) {
     {tab === "mindmap" && (data.mindmap
       ? <MindmapTreeView output={data.mindmap} title="Bản đồ tư duy của môn học" onExpandNode={canBuild ? expandNode : undefined} />
       : <Note>Chưa dựng được bản đồ tư duy cho môn này. {canBuild ? "Hãy cập nhật học liệu để thử lại." : ""}</Note>)}
-    {tab === "stats" && <ReadingStats workspaceId={workspaceId} title={sectionTitle} formatDate={formatDate} />}
+    {tab === "stats" && <ReadingStats workspaceId={workspaceId} title={sectionTitle} />}
   </>;
 }
 
