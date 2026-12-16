@@ -102,6 +102,19 @@ describe('MindmapTreeView', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Đào sâu ý này bằng AI' })).toBeNull());
   });
 
+  it('ý đã đào sâu thì không gọi lại AI, và báo khi kết quả cũ được dùng lại', async () => {
+    const onExpandNode = vi.fn().mockResolvedValue(null);
+    render(<MindmapTreeView output={{ nodes: [
+      { id: 'r', parent_id: null, label: 'Gốc' }, { id: 'a', parent_id: 'r', label: 'Đã đào', expanded_at: '2026-12-16T08:00:00' }, { id: 'b', parent_id: 'r', label: 'Chưa đào' },
+    ] }} onExpandNode={onExpandNode} />);
+    fireEvent.click(node('Đã đào'));
+    expect(screen.queryByRole('button', { name: 'Đào sâu ý này bằng AI' })).toBeNull();
+    expect(screen.getByText(/Ý này đã được đào sâu bằng AI/)).toBeInTheDocument();
+    fireEvent.click(node('Chưa đào'));
+    fireEvent.click(screen.getByRole('button', { name: 'Đào sâu ý này bằng AI' }));
+    expect(await screen.findByText('"Chưa đào" đã được đào sâu trước đó.')).toBeInTheDocument();   // another admin was first
+  });
+
   it('không treo khi các nút trỏ vòng vào nhau', () => {
     render(<MindmapTreeView output={{ nodes: [
       { id: 'a', parent_id: null, label: 'Gốc' },
