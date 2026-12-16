@@ -92,8 +92,9 @@ export async function reportMaterialReading(workspaceId, report) {
   return response.json();
 }
 
-export async function fetchMaterialReadingStats(workspaceId, signal) {
-  const response = await fetch(`${API_ENDPOINTS.COURSE_MATERIALS(workspaceId)}/reading-stats`, { headers: authHeaders({ Accept: "application/json" }), signal });
+// days > 0: count only reading in the last `days` days; 0: everything.
+export async function fetchMaterialReadingStats(workspaceId, signal, days = 0) {
+  const response = await fetch(`${API_ENDPOINTS.COURSE_MATERIALS(workspaceId)}/reading-stats?days=${days}`, { headers: authHeaders({ Accept: "application/json" }), signal });
   if (!response.ok) throw await responseError(response, "Không thể tải thống kê đọc");
   return response.json();
 }

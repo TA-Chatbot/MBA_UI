@@ -115,7 +115,7 @@ describe('MaterialsPage', () => {
     render(<MaterialsPage />);
     fireEvent.click(await screen.findByRole('tab', { name: /Thống kê đọc/ }));
     expect(await screen.findByText('Nguyễn Văn A')).toBeInTheDocument();
-    expect(fetchMaterialReadingStats).toHaveBeenCalledWith('BAS1122', expect.anything());
+    expect(fetchMaterialReadingStats).toHaveBeenCalledWith('BAS1122', expect.anything(), 0);
   });
 
   it('giảng viên đào sâu một ý của bản đồ tư duy bằng AI', async () => {

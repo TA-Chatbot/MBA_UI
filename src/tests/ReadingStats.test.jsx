@@ -12,7 +12,7 @@ import { downloadXlsx } from '../utils/excelExport';
 const title = (id) => (id === 'overview' ? 'Tổng quan môn học' : id.replace(/\.pdf$/, ''));
 const formatDate = (value) => (value ? value.slice(0, 10) : '');
 const STATS = {
-  sections: ['overview', 'Chương 2.pdf'], enrolled: 5,
+  sections: ['overview', 'Chương 2.pdf'], enrolled: 5, days: 0,
   per_section: [{ section: 'overview', readers: 2, completed: 2, avg_seconds: 150 }, { section: 'Chương 2.pdf', readers: 1, completed: 1, avg_seconds: 120 }],
   students: [
     { username: 'b1', full_name: 'Nguyễn Văn A', seconds: 400, completed: 2, last_at: '2026-12-16T03:00:00', sections: { overview: { seconds: 280, completed_at: '2026-12-15T01:00:00' }, 'Chương 2.pdf': { seconds: 120, completed_at: '2026-12-16T03:00:00' } } },
@@ -22,6 +22,7 @@ const STATS = {
   daily: [{ date: '2026-12-15', new_readers: 2, completions: 2 }, { date: '2026-12-16', new_readers: 0, completions: 1 }],
 };
 const rows = () => within(screen.getByRole('region', { name: 'Theo từng sinh viên' })).getAllByRole('row').slice(1);
+const statusFilter = (name) => within(screen.getByRole('group', { name: 'Lọc theo trạng thái' })).getByRole('button', { name });
 
 describe('ReadingStats', () => {
   beforeEach(() => fetchMaterialReadingStats.mockResolvedValue(STATS));
@@ -48,11 +49,11 @@ describe('ReadingStats', () => {
     render(<ReadingStats workspaceId="BAS1122" title={title} formatDate={formatDate} />);
     await screen.findByText('Nguyễn Văn A');
     expect(rows()).toHaveLength(5);
-    fireEvent.click(screen.getByRole('button', { name: 'Chưa mở' }));
+    fireEvent.click(statusFilter('Chưa mở'));
     expect(rows().map((row) => row.textContent)).toEqual(['Trần Thị Cb3Chưa mở0/20 phút—', 'b4Chưa mở0/20 phút—', 'b5Chưa mở0/20 phút—']);
     fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm sinh viên' }), { target: { value: 'trần' } });
     expect(rows()).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Tất cả' }));
+    fireEvent.click(statusFilter('Tất cả'));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm sinh viên' }), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết b2' }));
     const detail = rows()[2].textContent;
@@ -79,5 +80,41 @@ describe('ReadingStats', () => {
     expect(rows()).toHaveLength(50);
     fireEvent.click(screen.getByRole('button', { name: 'Xem thêm 12 sinh viên' }));
     expect(rows()).toHaveLength(62);
+  });
+
+  it('lọc 7 ngày: tải lại số liệu của 7 ngày, giữ số cũ mờ đi trong lúc tải, đổi nhãn theo khoảng', async () => {
+    render(<ReadingStats workspaceId="BAS1122" title={title} formatDate={formatDate} />);
+    await screen.findByText('Nguyễn Văn A');
+    expect(fetchMaterialReadingStats).toHaveBeenLastCalledWith('BAS1122', expect.anything(), 0);
+    expect(screen.getByText('Đã mở giáo trình')).toBeInTheDocument();
+    let resolve;
+    fetchMaterialReadingStats.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Khoảng thời gian' })).getByRole('button', { name: '7 ngày' }));
+    expect(fetchMaterialReadingStats).toHaveBeenLastCalledWith('BAS1122', expect.anything(), 7);
+    expect(screen.getByText('Nguyễn Văn A')).toBeInTheDocument();                 // previous render kept while loading
+    expect(screen.getByText('Đang tải…')).toBeInTheDocument();
+    resolve({ ...STATS, days: 7, students: [STATS.students[1]], not_started: [...STATS.not_started, { username: 'b1', full_name: 'Nguyễn Văn A' }] });
+    expect(await screen.findByText('Đọc trong 7 ngày')).toBeInTheDocument();
+    expect(screen.getByText('Chỉ tính việc đọc trong 7 ngày gần đây (giờ Việt Nam).')).toBeInTheDocument();
+    fireEvent.click(statusFilter('Không đọc'));
+    expect(rows().map((row) => row.textContent)).toContain('Nguyễn Văn Ab1Không đọc0/20 phút—');
+  });
+
+  it('bấm tiêu đề cột để sắp xếp tăng/giảm', async () => {
+    render(<ReadingStats workspaceId="BAS1122" title={title} formatDate={formatDate} />);
+    await screen.findByText('Nguyễn Văn A');
+    const header = (name) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
+    const firstCells = () => rows().map((row) => row.children[1].textContent);
+    fireEvent.click(header('Sinh viên'));
+    expect(header('Sinh viên').closest('th')).toHaveAttribute('aria-sort', 'ascending');
+    expect(firstCells()).toEqual(['b2', 'b4', 'b5', 'Nguyễn Văn Ab1', 'Trần Thị Cb3']);
+    fireEvent.click(header('Sinh viên'));
+    expect(header('Sinh viên').closest('th')).toHaveAttribute('aria-sort', 'descending');
+    expect(firstCells()[0]).toBe('Trần Thị Cb3');
+    fireEvent.click(header('Thời gian đọc'));
+    expect(firstCells().slice(0, 2)).toEqual(['Nguyễn Văn Ab1', 'b2']);              // longest first
+    fireEvent.click(header('Thời gian đọc'));
+    expect(firstCells().at(-1)).toBe('Nguyễn Văn Ab1');
+    expect(header('Trạng thái').closest('th')).toHaveAttribute('aria-sort', 'none');
   });
 });
