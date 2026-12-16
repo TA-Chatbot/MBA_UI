@@ -142,7 +142,7 @@ export default function MindmapTreeView({ output, title = "Mindmap tổng kết"
         </div>
       </header>
       {/* Bounded and scrollable, with the details beside it, so a click on a node shows its details on screen. */}
-      <div className={full ? "grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_18rem] lg:grid-rows-1" : "lg:grid lg:grid-cols-[minmax(0,1fr)_18rem]"}>
+      <div className={full ? "grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-1" : "lg:grid lg:grid-cols-[minmax(0,1fr)_22rem]"}>
         <div
           ref={boxRef}
           role="group"
@@ -198,6 +198,12 @@ export default function MindmapTreeView({ output, title = "Mindmap tổng kết"
         <div className={`border-t border-slate-200 bg-slate-50 p-5 lg:border-l lg:border-t-0 ${full ? "max-h-[40vh] overflow-auto lg:max-h-none" : ""}`} aria-live="polite">
           <h4 className="min-w-0 break-words font-semibold text-slate-900">{selected.label}</h4>
           {selected.description && <p className="mt-2 text-sm leading-6 text-slate-600">{selected.description}</p>}
+          {Array.isArray(selected.points) && selected.points.length > 0 && (
+            <ul aria-label="Ý chính" className="mt-3 list-disc space-y-1 pl-5 text-sm leading-6 text-slate-700">
+              {selected.points.map((point, index) => <li key={index}>{point}</li>)}
+            </ul>
+          )}
+          {selected.example && <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm leading-6 text-amber-950"><strong>Ví dụ:</strong> {selected.example}</p>}
           {onExpandNode && (
             <button type="button" onClick={deepen} disabled={deepening} className="mt-4 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
               {deepening ? "AI đang đào sâu…" : "Đào sâu ý này bằng AI"}
