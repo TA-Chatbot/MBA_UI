@@ -60,6 +60,12 @@ describe('MaterialsPage', () => {
     expect(screen.queryByRole('tab', { name: /Thống kê/ })).toBeNull();          // nor see the reading statistics
   });
 
+  it('khái niệm hiện thành thuật ngữ và phần giải nghĩa, viết hoa chữ đầu', async () => {
+    render(<MaterialsPage />);
+    const term = await screen.findByText('Quản trị', { selector: 'dt' });
+    expect(term.nextElementSibling).toHaveTextContent(/^Điều hành tổ chức$/);
+  });
+
   it('chuyển sang bản đồ tư duy của cả môn', async () => {
     render(<MaterialsPage />);
     fireEvent.click(await screen.findByRole('tab', { name: /Bản đồ tư duy/ }));

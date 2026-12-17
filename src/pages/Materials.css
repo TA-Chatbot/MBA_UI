@@ -1,0 +1,38 @@
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap');
+
+/* Học liệu: một trang đọc. Đỏ PTIT chỉ dành cho mục đang chọn và nút chính. */
+.materials {
+  --m-ink: #18202d; --m-muted: #5b6575; --m-line: #e3e6eb; --m-red: #b3141c;
+  flex-shrink: 0; min-height: 100vh; background: #f5f6f8; color: var(--m-ink);
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif; font-variant-numeric: tabular-nums;
+}
+.materials :is(button, select, input) { font-family: inherit; }
+
+.reading { max-width: 44rem; }
+.reading > * + * { margin-top: 2rem; }
+.reading h2 { font-size: 1.75rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; }
+.reading .lead { font-size: 1.1rem; line-height: 1.85; color: #2b3544; }
+.reading h3 { padding-bottom: .5rem; border-bottom: 1px solid var(--m-line); font-size: .95rem; font-weight: 600; }
+.reading h3 + * { margin-top: 1rem; }
+
+.terms > div { display: grid; gap: .25rem 1.5rem; padding-block: .85rem; border-bottom: 1px solid var(--m-line); }
+.terms > div:last-child { border-bottom: 0; }
+@media (min-width: 640px) { .terms > div { grid-template-columns: 11rem minmax(0, 1fr); } }
+.terms dt { font-weight: 600; }
+.terms dd { color: #2b3544; line-height: 1.7; }
+
+.points { counter-reset: point; }
+.points li { counter-increment: point; display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); padding-block: .6rem; line-height: 1.75; color: #2b3544; }
+.points li::before { content: counter(point); color: var(--m-red); font-weight: 700; }
+
+.ticks li { position: relative; padding: .35rem 0 .35rem 1.25rem; line-height: 1.7; color: #2b3544; }
+.ticks li::before { content: ''; position: absolute; left: 0; top: .95rem; width: 6px; height: 6px; background: var(--m-red); }
+
+.asks li { padding: .75rem 0 .75rem 1rem; border-left: 2px solid var(--m-line); line-height: 1.7; }
+.asks li + li { margin-top: .25rem; }
+.asks li span { display: block; color: var(--m-muted); font-size: .8rem; font-weight: 500; }
+
+.toc-item { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; gap: .25rem; align-items: start; width: 100%; padding: .45rem .5rem .45rem .75rem; border-left: 2px solid transparent; text-align: left; font-size: .875rem; line-height: 1.4; color: var(--m-muted); }
+.toc-item:hover { color: var(--m-ink); background: #eceef2; }
+.toc-item[aria-current='true'] { border-left-color: var(--m-red); color: var(--m-ink); font-weight: 600; background: white; }
+.toc-item > span:first-child { color: #98a1af; font-weight: 500; }
