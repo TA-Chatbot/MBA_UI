@@ -1,14 +1,15 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { FaCompress, FaExpand, FaSearchMinus, FaSearchPlus } from "react-icons/fa";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { FaCompress, FaExpand, FaProjectDiagram, FaSearchMinus, FaSearchPlus, FaUndoAlt } from "react-icons/fa";
 
-const COL = 240; // distance between levels
-const ROW = 60; // distance between leaves
-const NODE_W = 200;
-const NODE_H = 48;
-const PAD = 12;
-const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const ROOT_COLOR = "#b91c1c";
 const BRANCH_COLORS = ["#2563eb", "#059669", "#d97706", "#7c3aed", "#db2777", "#0891b2", "#65a30d", "#dc2626"];
+const FIRST_RING = 270; // distance of the main branches from the centre
+const RING_STEP = 220; // each deeper level sits this much further out
+const SLOT = 150; // room one node needs along its ring
+const SQUASH = 1.4; // the rings are ellipses, wider than tall, because the nodes are wider than tall
+const ZOOM_MIN = 0.3;
+const ZOOM_MAX = 2.5;
+const DRAG_START_PX = 4;
 const TOOL = "inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 hover:border-red-300 disabled:opacity-40";
 
 function buildTree(nodes = []) {
@@ -28,34 +29,65 @@ function buildTree(nodes = []) {
   return { root, childrenByParent };
 }
 
-// Left-to-right tidy tree of the open branches: each leaf takes a row, a parent sits midway between its first and last child.
-function layout(root, childrenByParent, expanded) {
-  const placed = [];
-  const links = [];
-  let rows = 0;
-  let depthMax = 0;
-  const visit = (node, depth, color, trail) => {
+/** Radial layout of the open branches. The root is at (0, 0); every main branch gets a wedge of the circle
+ * as wide as the number of ideas under it, and deeper ideas fan out inside their parent's wedge.
+ * `offsets` are the distances the reader dragged nodes by; a dragged node takes its sub-branch along. */
+export function layout(root, childrenByParent, expanded, offsets = {}) {
+  const grow = (node, depth, trail) => {
     const nextTrail = new Set(trail).add(node.id);
     const children = (childrenByParent[node.id] || []).filter((child) => !nextTrail.has(child.id));
     const open = depth === 0 || expanded.has(node.id);
-    const item = { node, depth, color, x: PAD + depth * COL, childCount: children.length, open };
-    placed.push(item);
-    depthMax = Math.max(depthMax, depth);
-    const kids = open
-      ? children.map((child, index) => visit(child, depth + 1, depth === 0 ? BRANCH_COLORS[index % BRANCH_COLORS.length] : color, nextTrail))
-      : [];
-    item.y = kids.length ? (kids[0].y + kids[kids.length - 1].y) / 2 : PAD + (rows++) * ROW;
-    kids.forEach((kid) => links.push({ from: item, to: kid }));
-    return item;
+    const kids = open ? children.map((child) => grow(child, depth + 1, nextTrail)) : [];
+    return { node, depth, childCount: children.length, open, kids, weight: Math.max(1, kids.reduce((sum, kid) => sum + kid.weight, 0)) };
   };
-  visit(root, 0, ROOT_COLOR, new Set());
-  return {
-    placed,
-    links,
-    width: PAD * 2 + depthMax * COL + NODE_W,
-    height: PAD * 2 + (rows - 1) * ROW + NODE_H,
+  const tree = grow(root, 0, new Set());
+
+  const perDepth = [];
+  const count = (item) => { perDepth[item.depth] = (perDepth[item.depth] || 0) + 1; item.kids.forEach(count); };
+  count(tree);
+  const radius = [0];
+  for (let depth = 1; depth < perDepth.length; depth += 1) {
+    const needed = (perDepth[depth] * SLOT) / (2 * Math.PI * 1.2);
+    radius[depth] = Math.max(radius[depth - 1] + (depth === 1 ? FIRST_RING : RING_STEP), needed);
+  }
+
+  const placed = [];
+  const links = [];
+  const place = (item, from, to, color, parent, shiftX, shiftY) => {
+    const angle = (from + to) / 2;
+    const own = offsets[item.node.id] || { x: 0, y: 0 };
+    const dx = shiftX + own.x;
+    const dy = shiftY + own.y;
+    const row = {
+      node: item.node, depth: item.depth, color, childCount: item.childCount, open: item.open, angle,
+      x: Math.cos(angle) * radius[item.depth] * SQUASH + dx,
+      y: Math.sin(angle) * radius[item.depth] + dy,
+    };
+    placed.push(row);
+    if (parent) links.push({ from: parent, to: row });
+    let cursor = from;
+    item.kids.forEach((kid, index) => {
+      const span = ((to - from) * kid.weight) / item.weight;
+      place(kid, cursor, cursor + span, item.depth === 0 ? BRANCH_COLORS[index % BRANCH_COLORS.length] : color, row, dx, dy);
+      cursor += span;
+    });
   };
+  place(tree, -Math.PI / 2, (3 * Math.PI) / 2, ROOT_COLOR, null, 0, 0);
+  return { placed, links };
 }
+
+// The curve leaves a node along its own outward direction and enters the next one along its direction.
+function linkPath({ from, to }) {
+  const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  const pull = length * 0.38;
+  const out = (row) => (row.depth === 0 ? { x: Math.cos(to.angle), y: Math.sin(to.angle) } : { x: Math.cos(row.angle), y: Math.sin(row.angle) });
+  const a = out(from);
+  const b = { x: Math.cos(to.angle), y: Math.sin(to.angle) };
+  return `M${from.x},${from.y} C${from.x + a.x * pull},${from.y + a.y * pull} ${to.x - b.x * pull},${to.y - b.y * pull} ${to.x},${to.y}`;
+}
+
+const clampZoom = (value) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value));
+const roundZoom = (value) => Math.round(value * 100) / 100;
 
 /** `onExpandNode(node)`, when given, asks the AI for deeper sub-ideas of a node (once per node: a node with
  * `expanded_at` already has them) and resolves to how many were added, or null when saved ones were reused. */
@@ -64,20 +96,45 @@ export default function MindmapTreeView({ output, title = "Mindmap tổng kết"
   const { root, childrenByParent } = useMemo(() => buildTree(nodes), [nodes]);
   // The root and its main branches show first; a branch opens with its +/− button.
   const [expanded, setExpanded] = useState(() => new Set());
-  const diagram = useMemo(() => (root ? layout(root, childrenByParent, expanded) : null), [root, childrenByParent, expanded]);
+  const [offsets, setOffsets] = useState({});
+  const diagram = useMemo(() => (root ? layout(root, childrenByParent, expanded, offsets) : null), [root, childrenByParent, expanded, offsets]);
   const [selectedId, setSelectedId] = useState(null);
-  const [zoom, setZoom] = useState(1);
+  const [view, setView] = useState({ zoom: 1, x: 0, y: 0 });
   const [full, setFull] = useState(false);
   const [deepening, setDeepening] = useState(false);
   const [notice, setNotice] = useState(null);
   const boxRef = useRef(null);
-  const drag = useRef(null);
+  const gesture = useRef(null);
+  const diagramRef = useRef(diagram);
+  diagramRef.current = diagram;
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const suppressClick = useRef(false);
 
-  // A new map opens with its root (vertically in the middle of the tree) in view.
-  useEffect(() => {
+  const boxSize = () => {
     const box = boxRef.current;
-    if (box && diagram) box.scrollTop = Math.max(0, diagram.placed[0].y + NODE_H / 2 - box.clientHeight / 2);
-  }, [root?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    return { width: box?.clientWidth || 900, height: box?.clientHeight || 560 };
+  };
+
+  // Zoom and move so that every open node is in view, never zooming in past 100%.
+  const fit = useCallback(() => {
+    const { placed } = diagramRef.current || { placed: [] };
+    if (!placed.length) return;
+    const { width, height } = boxSize();
+    const xs = placed.map((row) => row.x);
+    const ys = placed.map((row) => row.y);
+    const left = Math.min(...xs) - 110;
+    const right = Math.max(...xs) + 110;
+    const top = Math.min(...ys) - 50;
+    const bottom = Math.max(...ys) + 50;
+    const zoom = roundZoom(Math.min(1, clampZoom(Math.min(width / (right - left), height / (bottom - top)))));
+    setView({ zoom, x: width / 2 - ((left + right) / 2) * zoom, y: height / 2 - ((top + bottom) / 2) * zoom });
+  }, []);
+
+  // A new map opens centred, and so does the map when it goes full screen or back.
+  useLayoutEffect(() => {
+    if (root) { setOffsets({}); fit(); }
+  }, [root?.id, full]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!full) return undefined;
@@ -85,6 +142,25 @@ export default function MindmapTreeView({ output, title = "Mindmap tổng kết"
     window.addEventListener("keydown", leave);
     return () => window.removeEventListener("keydown", leave);
   }, [full]);
+
+  // The mouse wheel zooms around the pointer, so it must stop the page from scrolling.
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return undefined;
+    const wheel = (event) => {
+      event.preventDefault();
+      const rect = box.getBoundingClientRect();
+      const px = event.clientX - rect.left;
+      const py = event.clientY - rect.top;
+      setView((current) => {
+        const zoom = roundZoom(clampZoom(current.zoom * Math.exp(-event.deltaY * 0.0015)));
+        const ratio = zoom / current.zoom;
+        return { zoom, x: px - (px - current.x) * ratio, y: py - (py - current.y) * ratio };
+      });
+    };
+    box.addEventListener("wheel", wheel, { passive: false });
+    return () => box.removeEventListener("wheel", wheel);
+  }, [root?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!root) return null;
   const selected = nodes.find((node) => node.id === selectedId) || root;
@@ -94,7 +170,13 @@ export default function MindmapTreeView({ output, title = "Mindmap tổng kết"
     else next.add(id);
     return next;
   });
-  const zoomBy = (step) => setZoom((current) => ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(current) + step))]);
+  const zoomBy = (factor) => setView((current) => {
+    const { width, height } = boxSize();
+    const zoom = roundZoom(clampZoom(current.zoom * factor));
+    const ratio = zoom / current.zoom;
+    return { zoom, x: width / 2 - (width / 2 - current.x) * ratio, y: height / 2 - (height / 2 - current.y) * ratio };
+  });
+  const rearrange = () => { setOffsets({}); window.requestAnimationFrame(fit); };
 
   async function deepen() {
     const node = selected;
@@ -111,107 +193,141 @@ export default function MindmapTreeView({ output, title = "Mindmap tổng kết"
     }
   }
 
-  // Drag the empty canvas to move around a large or zoomed-in map; nodes and buttons keep their clicks.
-  const startDrag = (event) => {
-    if (event.button !== 0 || event.target.closest("button")) return;
-    const box = boxRef.current;
-    drag.current = { x: event.clientX, y: event.clientY, left: box.scrollLeft, top: box.scrollTop };
-    box.setPointerCapture?.(event.pointerId);
+  // One gesture at a time: dragging a node moves it and its sub-branch, dragging the background moves the whole map.
+  const begin = (event, nodeId) => {
+    if (event.button !== 0 && event.pointerType === "mouse") return;
+    if (event.target.closest?.("[data-no-drag]")) return;
+    event.stopPropagation?.();
+    const current = viewRef.current;
+    gesture.current = {
+      nodeId, startX: event.clientX, startY: event.clientY, moved: false,
+      view: current, offset: nodeId ? (offsets[nodeId] || { x: 0, y: 0 }) : null,
+    };
+    const move = (moveEvent) => {
+      const g = gesture.current;
+      if (!g) return;
+      const dx = moveEvent.clientX - g.startX;
+      const dy = moveEvent.clientY - g.startY;
+      if (!g.moved && Math.hypot(dx, dy) < DRAG_START_PX) return;
+      g.moved = true;
+      if (g.nodeId) {
+        setOffsets((all) => ({ ...all, [g.nodeId]: { x: g.offset.x + dx / g.view.zoom, y: g.offset.y + dy / g.view.zoom } }));
+      } else {
+        setView({ zoom: g.view.zoom, x: g.view.x + dx, y: g.view.y + dy });
+      }
+    };
+    const end = () => {
+      suppressClick.current = Boolean(gesture.current?.moved && gesture.current.nodeId);
+      gesture.current = null;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      if (suppressClick.current) setTimeout(() => { suppressClick.current = false; }, 0);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
   };
-  const moveDrag = (event) => {
-    if (!drag.current) return;
-    boxRef.current.scrollLeft = drag.current.left - (event.clientX - drag.current.x);
-    boxRef.current.scrollTop = drag.current.top - (event.clientY - drag.current.y);
-  };
-  const endDrag = () => { drag.current = null; };
+  const select = (id) => { if (!suppressClick.current) setSelectedId(id); };
 
   return (
-    <section className={full ? "fixed inset-0 z-[1000] flex flex-col bg-slate-50" : `overflow-hidden rounded-lg border border-slate-200 bg-slate-50 ${className}`}>
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 bg-white p-5">
-        <div className="min-w-0">
-          <div className="text-xs font-semibold uppercase text-red-700">{title}</div>
-          <h3 className="mt-2 break-words text-2xl font-bold text-slate-950">{output?.title || output?.central_topic || root.label}</h3>
-          {output?.central_topic && <p className="mt-1 text-sm font-medium text-slate-500">{output.central_topic}</p>}
+    <section className={full ? "fixed inset-0 z-[1000] flex flex-col bg-slate-50" : `overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm ${className}`}>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700"><FaProjectDiagram aria-hidden="true" /></span>
+          <div className="min-w-0">
+            <div className="text-xs font-medium text-slate-500">{title}</div>
+            <h3 className="break-words text-xl font-bold leading-tight text-slate-950">{output?.title || output?.central_topic || root.label}</h3>
+          </div>
         </div>
         <div role="toolbar" aria-label="Điều khiển sơ đồ" className="flex flex-wrap items-center gap-1">
-          <button type="button" className={TOOL} onClick={() => zoomBy(-1)} disabled={zoom === ZOOMS[0]} aria-label="Thu nhỏ" title="Thu nhỏ"><FaSearchMinus aria-hidden="true" /></button>
-          <button type="button" className={`${TOOL} w-14 justify-center`} onClick={() => setZoom(1)} aria-label={`Cỡ ${Math.round(zoom * 100)}%, bấm để về 100%`} title="Về 100%">{Math.round(zoom * 100)}%</button>
-          <button type="button" className={TOOL} onClick={() => zoomBy(1)} disabled={zoom === ZOOMS[ZOOMS.length - 1]} aria-label="Phóng to" title="Phóng to"><FaSearchPlus aria-hidden="true" /></button>
+          <button type="button" className={TOOL} onClick={() => zoomBy(1 / 1.25)} disabled={view.zoom <= ZOOM_MIN} aria-label="Thu nhỏ" title="Thu nhỏ"><FaSearchMinus aria-hidden="true" /></button>
+          <button type="button" className={`${TOOL} w-14 justify-center`} onClick={fit} aria-label={`Cỡ ${Math.round(view.zoom * 100)}%, bấm để vừa khung`} title="Vừa khung">{Math.round(view.zoom * 100)}%</button>
+          <button type="button" className={TOOL} onClick={() => zoomBy(1.25)} disabled={view.zoom >= ZOOM_MAX} aria-label="Phóng to" title="Phóng to"><FaSearchPlus aria-hidden="true" /></button>
+          <button type="button" className={TOOL} onClick={rearrange} disabled={!Object.keys(offsets).length} title="Đưa các ý đã kéo về vị trí ban đầu"><FaUndoAlt aria-hidden="true" /> Sắp xếp lại</button>
           <button type="button" className={TOOL} onClick={() => setFull((current) => !current)} aria-pressed={full}>
             {full ? <><FaCompress aria-hidden="true" /> Thoát toàn màn hình</> : <><FaExpand aria-hidden="true" /> Toàn màn hình</>}
           </button>
         </div>
       </header>
-      {/* Bounded and scrollable, with the details beside it, so a click on a node shows its details on screen. */}
       <div className={full ? "grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-1" : "lg:grid lg:grid-cols-[minmax(0,1fr)_22rem]"}>
         <div
           ref={boxRef}
           role="group"
           aria-label="Sơ đồ tư duy"
-          onPointerDown={startDrag}
-          onPointerMove={moveDrag}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          className={`cursor-grab select-none overflow-auto bg-white active:cursor-grabbing ${full ? "min-h-0" : "max-h-[70vh]"}`}
+          onPointerDown={(event) => begin(event, null)}
+          className={`relative cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing ${full ? "min-h-0" : "h-[34rem] max-h-[75vh]"}`}
+          style={{ backgroundColor: "#f8fafc", backgroundImage: "radial-gradient(#cbd5e1 1px, transparent 1px)", backgroundSize: "22px 22px" }}
         >
-          <div style={{ width: diagram.width * zoom, height: diagram.height * zoom }}>
-            <div data-testid="mindmap-canvas" className="relative origin-top-left" style={{ width: diagram.width, height: diagram.height, transform: `scale(${zoom})` }}>
-              <svg className="absolute inset-0" width={diagram.width} height={diagram.height} aria-hidden="true">
-                {diagram.links.map(({ from, to }, index) => {
-                  const x1 = from.x + NODE_W;
-                  const y1 = from.y + NODE_H / 2;
-                  const x2 = to.x;
-                  const y2 = to.y + NODE_H / 2;
-                  const mid = (x1 + x2) / 2;
-                  return <path key={index} d={`M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`} fill="none" stroke={to.color} strokeWidth="2" strokeOpacity="0.55" />;
-                })}
+          <div className="absolute left-0 top-0" style={{ transform: `translate(${view.x}px, ${view.y}px)` }}>
+            <div data-testid="mindmap-canvas" className="relative origin-top-left" style={{ width: 0, height: 0, transform: `scale(${view.zoom})` }}>
+              <svg className="absolute left-0 top-0 overflow-visible" width="1" height="1" aria-hidden="true">
+                {diagram.links.map((link, index) => (
+                  <path key={index} d={linkPath(link)} fill="none" stroke={link.to.color} strokeLinecap="round" strokeWidth={link.from.depth === 0 ? 4 : link.from.depth === 1 ? 3 : 2} strokeOpacity={link.from.depth === 0 ? 0.85 : 0.6} />
+                ))}
               </svg>
-              {diagram.placed.map(({ node, depth, color, x, y, childCount, open }, index) => (
-                <Fragment key={`${node.id}-${index}`}>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(node.id)}
-                    aria-pressed={selected.id === node.id}
-                    title={node.label}
-                    className={`absolute flex items-center rounded-lg border-2 px-3 text-left text-sm leading-tight shadow-sm transition hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 ${depth === 0 ? "font-bold text-white" : "bg-white font-medium text-slate-800"} ${selected.id === node.id ? "ring-2 ring-slate-900 ring-offset-1" : ""}`}
-                    style={{ left: x, top: y, width: NODE_W, height: NODE_H, borderColor: color, backgroundColor: depth === 0 ? color : undefined }}
-                  >
-                    <span className="line-clamp-2 break-words">{node.label}</span>
-                  </button>
-                  {depth > 0 && childCount > 0 && (
+              {diagram.placed.map(({ node, depth, color, x, y, childCount, open, angle }, index) => {
+                const isSelected = selected.id === node.id;
+                const look = depth === 0
+                  ? "max-w-[15rem] rounded-2xl px-6 py-4 text-base font-bold text-white shadow-lg"
+                  : depth === 1
+                    ? "max-w-[12rem] rounded-full px-4 py-2.5 text-sm font-semibold text-white shadow-md"
+                    : "max-w-[11rem] rounded-xl border-2 bg-white px-3 py-2 text-[13px] font-medium text-slate-800 shadow-sm";
+                // The +/− button sits on the outer side of the node it belongs to.
+                const badgeX = Math.cos(angle) * 0.5;
+                const badgeY = Math.sin(angle) * 0.5;
+                return (
+                  <div key={`${node.id}-${index}`} className="absolute" style={{ left: x, top: y }}>
                     <button
                       type="button"
-                      onClick={() => toggle(node.id)}
-                      aria-expanded={open}
-                      aria-label={`${open ? "Thu gọn" : "Mở"} nhánh ${node.label}`}
-                      title={open ? "Thu gọn nhánh" : `Mở ${childCount} ý con`}
-                      className="absolute flex h-6 min-w-[1.5rem] items-center justify-center rounded-full border-2 bg-white px-1 text-xs font-bold shadow-sm hover:shadow-md"
-                      style={{ left: x + NODE_W - 12, top: y + NODE_H / 2 - 12, borderColor: color, color }}
+                      onPointerDown={(event) => begin(event, node.id)}
+                      onClick={() => select(node.id)}
+                      aria-pressed={isSelected}
+                      title={node.label}
+                      className={`absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2 cursor-pointer text-center leading-snug transition-shadow hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 ${look} ${isSelected ? "ring-2 ring-slate-900 ring-offset-2" : ""}`}
+                      style={{ backgroundColor: depth === 0 || depth === 1 ? color : undefined, borderColor: depth > 1 ? color : undefined, width: "max-content" }}
                     >
-                      {open ? "−" : `+${childCount}`}
+                      <span className="line-clamp-3 break-words">{node.label}</span>
                     </button>
-                  )}
-                </Fragment>
-              ))}
+                    {depth > 0 && childCount > 0 && (
+                      <button
+                        type="button"
+                        data-no-drag
+                        onPointerDown={(event) => event.stopPropagation()}
+                        onClick={() => toggle(node.id)}
+                        aria-expanded={open}
+                        aria-label={`${open ? "Thu gọn" : "Mở"} nhánh ${node.label}`}
+                        title={open ? "Thu gọn nhánh" : `Mở ${childCount} ý con`}
+                        className="absolute flex h-6 min-w-[1.5rem] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 bg-white px-1 text-xs font-bold shadow-sm hover:shadow-md"
+                        style={{ left: badgeX * (depth === 1 ? 190 : 170), top: badgeY * (depth === 1 ? 70 : 62), borderColor: color, color }}
+                      >
+                        {open ? "−" : `+${childCount}`}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
-        <div className={`border-t border-slate-200 bg-slate-50 p-5 lg:border-l lg:border-t-0 ${full ? "max-h-[40vh] overflow-auto lg:max-h-none" : ""}`} aria-live="polite">
-          <h4 className="min-w-0 break-words font-semibold text-slate-900">{selected.label}</h4>
+        <div className={`border-t border-slate-200 bg-white p-5 lg:border-l lg:border-t-0 ${full ? "max-h-[40vh] overflow-auto lg:max-h-none" : ""}`} aria-live="polite">
+          <h4 className="min-w-0 break-words text-lg font-semibold text-slate-900">{selected.label}</h4>
           {selected.description && <p className="mt-2 text-sm leading-6 text-slate-600">{selected.description}</p>}
           {Array.isArray(selected.points) && selected.points.length > 0 && (
             <ul aria-label="Ý chính" className="mt-3 list-disc space-y-1 pl-5 text-sm leading-6 text-slate-700">
               {selected.points.map((point, index) => <li key={index}>{point}</li>)}
             </ul>
           )}
-          {selected.example && <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm leading-6 text-amber-950"><strong>Ví dụ:</strong> {selected.example}</p>}
+          {selected.example && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-950"><strong>Ví dụ:</strong> {selected.example}</p>}
           {onExpandNode && (selected.expanded_at
             ? <p className="mt-4 text-xs font-medium text-slate-500">Ý này đã được đào sâu bằng AI: các ý con nằm trong nhánh của nó.</p>
             : <button type="button" onClick={deepen} disabled={deepening} className="mt-4 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
               {deepening ? "AI đang đào sâu…" : "Đào sâu ý này bằng AI"}
             </button>)}
           {notice && <p role={notice.tone === "error" ? "alert" : "status"} className={`mt-2 text-sm ${notice.tone === "error" ? "text-red-700" : "text-green-700"}`}>{notice.text}</p>}
-          <p className="mt-3 text-xs text-slate-400">Bấm vào một ý để xem chi tiết, bấm +/− để mở hoặc thu gọn nhánh, kéo nền để di chuyển sơ đồ.</p>
+          <p className="mt-5 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-400">
+            Bấm một ý để xem chi tiết. Kéo một ý để sắp xếp lại (các ý con đi theo), kéo nền để di chuyển, cuộn chuột để phóng to, bấm +/− để mở hoặc thu gọn nhánh.
+          </p>
         </div>
       </div>
     </section>

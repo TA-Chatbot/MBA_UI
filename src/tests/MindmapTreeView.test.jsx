@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
-import MindmapTreeView from '../components/MindmapTreeView';
+import { render, screen, fireEvent, within, waitFor, act } from '@testing-library/react';
+import MindmapTreeView, { layout } from '../components/MindmapTreeView';
 
 const output = {
   title: 'Marketing căn bản', central_topic: 'Marketing',
@@ -15,8 +15,15 @@ const output = {
 };
 
 const node = (label) => screen.getByRole('button', { name: label });
-const left = (label) => parseFloat(node(label).style.left);
-const top = (label) => parseFloat(node(label).style.top);
+// Where a node's centre is on the canvas (the wrapper holds the position, the button sits on it).
+const at = (label) => ({ x: parseFloat(node(label).parentElement.style.left), y: parseFloat(node(label).parentElement.style.top) });
+const distance = (label) => Math.hypot(at(label).x, at(label).y);
+const drag = (label, from, to) => {
+  const button = node(label);
+  fireEvent(button, new MouseEvent('pointerdown', { bubbles: true, clientX: from[0], clientY: from[1], button: 0 }));
+  fireEvent(window, new MouseEvent('pointermove', { clientX: to[0], clientY: to[1] }));
+  fireEvent(window, new MouseEvent('pointerup', { clientX: to[0], clientY: to[1] }));
+};
 const nodeLabels = () => within(screen.getByRole('group', { name: 'Sơ đồ tư duy' })).getAllByRole('button')
   .filter((button) => !button.hasAttribute('aria-expanded')).map((button) => button.textContent);
 
@@ -29,14 +36,16 @@ describe('MindmapTreeView', () => {
     expect(screen.queryByRole('button', { name: /nhánh Mục tiêu học tập/ })).toBeNull();   // a leaf has nothing to open
   });
 
-  it('mở rồi thu gọn một nhánh; nút con nằm bên phải nút cha, các nhánh giữ đúng thứ tự', () => {
+  it('mở rồi thu gọn một nhánh; gốc ở giữa, nhánh tỏa ra xung quanh và ý con nằm xa gốc hơn nhánh cha', () => {
     render(<MindmapTreeView output={output} />);
+    expect(at('Marketing')).toEqual({ x: 0, y: 0 });
+    const branches = ['Mục tiêu học tập', 'Khái niệm cần nhớ', 'Nút lạc'];
+    branches.forEach((label) => expect(distance(label)).toBeGreaterThan(200));
+    expect(new Set(branches.map((label) => Math.sign(at(label).x))).size).toBeGreaterThan(1);   // spread around, not one side
     fireEvent.click(screen.getByRole('button', { name: 'Mở nhánh Khái niệm cần nhớ' }));
     expect(nodeLabels()).toContain('4P');
     expect(screen.getByTestId('mindmap-canvas').querySelectorAll('svg path')).toHaveLength(4);
-    expect(left('4P')).toBeGreaterThan(left('Khái niệm cần nhớ'));
-    expect(left('Khái niệm cần nhớ')).toBeGreaterThan(left('Marketing'));
-    expect(top('Mục tiêu học tập')).toBeLessThan(top('Khái niệm cần nhớ'));
+    expect(distance('4P')).toBeGreaterThan(distance('Khái niệm cần nhớ'));
     fireEvent.click(screen.getByRole('button', { name: 'Thu gọn nhánh Khái niệm cần nhớ' }));
     expect(screen.queryByRole('button', { name: '4P' })).toBeNull();
   });
@@ -61,17 +70,54 @@ describe('MindmapTreeView', () => {
     expect(screen.getByText('Hợp đồng mua bán nhà')).toBeInTheDocument();
   });
 
-  it('phóng to, thu nhỏ và về 100%', () => {
+  it('phóng to, thu nhỏ và vừa khung', () => {
     render(<MindmapTreeView output={output} />);
     const canvas = screen.getByTestId('mindmap-canvas');
+    expect(canvas.style.transform).toBe('scale(1)');
     fireEvent.click(screen.getByRole('button', { name: 'Phóng to' }));
     expect(canvas.style.transform).toBe('scale(1.25)');
     fireEvent.click(screen.getByRole('button', { name: /Cỡ 125%/ }));
     expect(canvas.style.transform).toBe('scale(1)');
-    fireEvent.click(screen.getByRole('button', { name: 'Thu nhỏ' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Thu nhỏ' }));
-    expect(canvas.style.transform).toBe('scale(0.5)');
+    for (let step = 0; step < 8; step += 1) fireEvent.click(screen.getByRole('button', { name: 'Thu nhỏ' }));
+    expect(canvas.style.transform).toBe('scale(0.3)');
     expect(screen.getByRole('button', { name: 'Thu nhỏ' })).toBeDisabled();
+  });
+
+  it('cuộn chuột phóng to quanh con trỏ và không để trang cuộn theo', () => {
+    render(<MindmapTreeView output={output} />);
+    const box = screen.getByRole('group', { name: 'Sơ đồ tư duy' });
+    const wheel = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -200, clientX: 10, clientY: 10 });
+    act(() => { box.dispatchEvent(wheel); });
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(parseFloat(screen.getByTestId('mindmap-canvas').style.transform.replace('scale(', ''))).toBeGreaterThan(1);
+  });
+
+  it('kéo một ý thì ý đó đi theo con trỏ, các ý con đi theo, và bấm "Sắp xếp lại" thì về chỗ cũ', () => {
+    render(<MindmapTreeView output={output} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở nhánh Khái niệm cần nhớ' }));
+    const before = { branch: at('Khái niệm cần nhớ'), child: at('4P'), other: at('Mục tiêu học tập') };
+    drag('Khái niệm cần nhớ', [100, 100], [160, 70]);       // 60 right, 30 up at 100% zoom
+    expect(at('Khái niệm cần nhớ')).toEqual({ x: before.branch.x + 60, y: before.branch.y - 30 });
+    expect(at('4P')).toEqual({ x: before.child.x + 60, y: before.child.y - 30 });                    // the sub-branch follows
+    expect(at('Mục tiêu học tập')).toEqual(before.other);                                             // the rest stays
+    expect(screen.queryByText('Nhánh khái niệm')).toBeNull();                                         // a drag is not a click
+    fireEvent.click(screen.getByRole('button', { name: /Sắp xếp lại/ }));
+    return new Promise((resolve) => requestAnimationFrame(() => {
+      expect(at('Khái niệm cần nhớ')).toEqual(before.branch);
+      resolve();
+    }));
+  });
+
+  it('kéo nền thì cả sơ đồ dịch chuyển nhưng các ý giữ nguyên vị trí với nhau', () => {
+    render(<MindmapTreeView output={output} />);
+    const box = screen.getByRole('group', { name: 'Sơ đồ tư duy' });
+    const canvas = screen.getByTestId('mindmap-canvas');
+    const origin = canvas.parentElement.style.transform;
+    fireEvent(box, new MouseEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5, button: 0 }));
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 55, clientY: 25 }));
+    fireEvent(window, new MouseEvent('pointerup', { clientX: 55, clientY: 25 }));
+    expect(canvas.parentElement.style.transform).not.toBe(origin);
+    expect(at('Marketing')).toEqual({ x: 0, y: 0 });
   });
 
   it('xem toàn màn hình, Esc để thoát', () => {
@@ -121,5 +167,32 @@ describe('MindmapTreeView', () => {
       { id: 'b', parent_id: 'c', label: 'B' }, { id: 'c', parent_id: 'b', label: 'C' },
     ] }} />);
     expect(node('Gốc')).toBeInTheDocument();
+  });
+});
+
+describe('layout', () => {
+  const nodes = [
+    { id: 'r', label: 'Gốc' },
+    ...Array.from({ length: 8 }, (_, index) => ({ id: `b${index}`, parent_id: 'r', label: `Nhánh ${index}` })),
+    ...Array.from({ length: 6 }, (_, index) => ({ id: `c${index}`, parent_id: 'b0', label: `Con ${index}` })),
+  ];
+  const byParent = nodes.reduce((map, node) => (node.parent_id ? { ...map, [node.parent_id]: [...(map[node.parent_id] || []), node] } : map), {});
+
+  it('đặt gốc ở giữa, các nhánh trên cùng một vòng, không hai ý nào chồng lên nhau', () => {
+    const { placed } = layout(nodes[0], byParent, new Set(['b0']));
+    expect(placed[0]).toMatchObject({ x: 0, y: 0 });
+    const ring = placed.filter((row) => row.depth === 1);
+    expect(ring).toHaveLength(8);
+    expect(new Set(ring.map((row) => Math.round(Math.hypot(row.x / 1.4, row.y)))).size).toBe(1);
+    for (const a of placed) for (const b of placed) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(60);
+  });
+
+  it('các ý con tỏa trong khoảng góc của nhánh cha', () => {
+    const { placed } = layout(nodes[0], byParent, new Set(['b0']));
+    const parent = placed.find((row) => row.node.id === 'b0');
+    const kids = placed.filter((row) => row.depth === 2);
+    expect(kids).toHaveLength(6);
+    const wedge = (2 * Math.PI * 6) / 13;          // b0 weighs 6 leaves, its 7 siblings 1 each
+    kids.forEach((kid) => expect(Math.abs(kid.angle - parent.angle)).toBeLessThanOrEqual(wedge / 2 + 1e-9));
   });
 });
