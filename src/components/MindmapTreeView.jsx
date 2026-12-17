@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FaCompress, FaExpand, FaProjectDiagram, FaSearchMinus, FaSearchPlus, FaUndoAlt } from "react-icons/fa";
 
-const ROOT_COLOR = "#b91c1c";
-const BRANCH_COLORS = ["#2563eb", "#059669", "#d97706", "#7c3aed", "#db2777", "#0891b2", "#65a30d", "#dc2626"];
+const ROOT_COLOR = "#d61f2c";
+const BRANCH_COLORS = ["#5b9bff", "#34d3a8", "#f7b32b", "#ab8cff", "#f472b6", "#2dd4ee", "#a8e048", "#fb7185"];
 const FIRST_RING = 270; // distance of the main branches from the centre
 const RING_STEP = 220; // each deeper level sits this much further out
 const SLOT = 150; // room one node needs along its ring
@@ -10,7 +10,7 @@ const SQUASH = 1.4; // the rings are ellipses, wider than tall, because the node
 const ZOOM_MIN = 0.3;
 const ZOOM_MAX = 2.5;
 const DRAG_START_PX = 4;
-const TOOL = "inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700 hover:border-red-300 disabled:opacity-40";
+const TOOL = "inline-flex h-8 items-center gap-1.5 rounded-md border border-[#2b4a85] bg-[#182d52] px-2 text-xs font-semibold text-slate-100 hover:border-amber-300 disabled:opacity-40";
 
 function buildTree(nodes = []) {
   const cleanNodes = nodes.filter((node) => node?.id);
@@ -231,13 +231,13 @@ export default function MindmapTreeView({ output, title = "Mindmap tổng kết"
   const select = (id) => { if (!suppressClick.current) setSelectedId(id); };
 
   return (
-    <section className={full ? "fixed inset-0 z-[1000] flex flex-col bg-slate-50" : `overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm ${className}`}>
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
+    <section className={full ? "fixed inset-0 z-[1000] flex flex-col bg-[#0d1a33]" : `overflow-hidden rounded-2xl border border-[#1a3260] bg-[#0d1a33] shadow-lg ${className}`}>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1a3260] bg-[#10213f] px-5 py-4">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700"><FaProjectDiagram aria-hidden="true" /></span>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1a3260] text-amber-300"><FaProjectDiagram aria-hidden="true" /></span>
           <div className="min-w-0">
-            <div className="text-xs font-medium text-slate-500">{title}</div>
-            <h3 className="break-words text-xl font-bold leading-tight text-slate-950">{output?.title || output?.central_topic || root.label}</h3>
+            <div className="text-xs font-medium text-slate-300">{title}</div>
+            <h3 className="break-words text-xl font-bold leading-tight text-white">{output?.title || output?.central_topic || root.label}</h3>
           </div>
         </div>
         <div role="toolbar" aria-label="Điều khiển sơ đồ" className="flex flex-wrap items-center gap-1">
@@ -256,23 +256,23 @@ export default function MindmapTreeView({ output, title = "Mindmap tổng kết"
           role="group"
           aria-label="Sơ đồ tư duy"
           onPointerDown={(event) => begin(event, null)}
-          className={`relative cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing ${full ? "min-h-0" : "h-[34rem] max-h-[75vh]"}`}
-          style={{ backgroundColor: "#f8fafc", backgroundImage: "radial-gradient(#cbd5e1 1px, transparent 1px)", backgroundSize: "22px 22px" }}
+          className={`relative cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing ${full ? "min-h-0" : "h-[calc(100vh-18rem)] min-h-[30rem]"}`}
+          style={{ backgroundColor: "#0d1a33", backgroundImage: "radial-gradient(#27406e 1px, transparent 1px)", backgroundSize: "24px 24px" }}
         >
           <div className="absolute left-0 top-0" style={{ transform: `translate(${view.x}px, ${view.y}px)` }}>
             <div data-testid="mindmap-canvas" className="relative origin-top-left" style={{ width: 0, height: 0, transform: `scale(${view.zoom})` }}>
               <svg className="absolute left-0 top-0 overflow-visible" width="1" height="1" aria-hidden="true">
                 {diagram.links.map((link, index) => (
-                  <path key={index} d={linkPath(link)} fill="none" stroke={link.to.color} strokeLinecap="round" strokeWidth={link.from.depth === 0 ? 4 : link.from.depth === 1 ? 3 : 2} strokeOpacity={link.from.depth === 0 ? 0.85 : 0.6} />
+                  <path key={index} d={linkPath(link)} fill="none" stroke={link.to.color} strokeLinecap="round" strokeWidth={link.from.depth === 0 ? 4 : link.from.depth === 1 ? 3 : 2} strokeOpacity={link.from.depth === 0 ? 0.9 : 0.7} />
                 ))}
               </svg>
               {diagram.placed.map(({ node, depth, color, x, y, childCount, open, angle }, index) => {
                 const isSelected = selected.id === node.id;
                 const look = depth === 0
-                  ? "max-w-[15rem] rounded-2xl px-6 py-4 text-base font-bold text-white shadow-lg"
+                  ? "max-w-[15rem] rounded-2xl px-6 py-4 text-base font-bold text-white shadow-[0_0_28px_rgba(214,31,44,0.55)]"
                   : depth === 1
-                    ? "max-w-[12rem] rounded-full px-4 py-2.5 text-sm font-semibold text-white shadow-md"
-                    : "max-w-[11rem] rounded-xl border-2 bg-white px-3 py-2 text-[13px] font-medium text-slate-800 shadow-sm";
+                    ? "max-w-[12rem] rounded-full px-4 py-2.5 text-sm font-bold text-[#0d1a33] shadow-md"
+                    : "max-w-[11rem] rounded-xl border-2 bg-[#14264a] px-3 py-2 text-[13px] font-medium text-slate-100 shadow-sm";
                 // The +/− button sits on the outer side of the node it belongs to.
                 const badgeX = Math.cos(angle) * 0.5;
                 const badgeY = Math.sin(angle) * 0.5;
@@ -284,7 +284,7 @@ export default function MindmapTreeView({ output, title = "Mindmap tổng kết"
                       onClick={() => select(node.id)}
                       aria-pressed={isSelected}
                       title={node.label}
-                      className={`absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2 cursor-pointer text-center leading-snug transition-shadow hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 ${look} ${isSelected ? "ring-2 ring-slate-900 ring-offset-2" : ""}`}
+                      className={`absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2 cursor-pointer text-center leading-snug transition-shadow hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0d1a33] ${look} ${isSelected ? "ring-2 ring-amber-300 ring-offset-2 ring-offset-[#0d1a33]" : ""}`}
                       style={{ backgroundColor: depth === 0 || depth === 1 ? color : undefined, borderColor: depth > 1 ? color : undefined, width: "max-content" }}
                     >
                       <span className="line-clamp-3 break-words">{node.label}</span>
@@ -298,7 +298,7 @@ export default function MindmapTreeView({ output, title = "Mindmap tổng kết"
                         aria-expanded={open}
                         aria-label={`${open ? "Thu gọn" : "Mở"} nhánh ${node.label}`}
                         title={open ? "Thu gọn nhánh" : `Mở ${childCount} ý con`}
-                        className="absolute flex h-6 min-w-[1.5rem] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 bg-white px-1 text-xs font-bold shadow-sm hover:shadow-md"
+                        className="absolute flex h-6 min-w-[1.5rem] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 bg-[#0d1a33] px-1 text-xs font-bold shadow-sm hover:brightness-125"
                         style={{ left: badgeX * (depth === 1 ? 190 : 170), top: badgeY * (depth === 1 ? 70 : 62), borderColor: color, color }}
                       >
                         {open ? "−" : `+${childCount}`}
@@ -310,22 +310,22 @@ export default function MindmapTreeView({ output, title = "Mindmap tổng kết"
             </div>
           </div>
         </div>
-        <div className={`border-t border-slate-200 bg-white p-5 lg:border-l lg:border-t-0 ${full ? "max-h-[40vh] overflow-auto lg:max-h-none" : ""}`} aria-live="polite">
-          <h4 className="min-w-0 break-words text-lg font-semibold text-slate-900">{selected.label}</h4>
-          {selected.description && <p className="mt-2 text-sm leading-6 text-slate-600">{selected.description}</p>}
+        <div className={`border-t border-[#1a3260] bg-[#10213f] p-5 text-slate-200 lg:border-l lg:border-t-0 ${full ? "max-h-[40vh] overflow-auto lg:max-h-none" : ""}`} aria-live="polite">
+          <h4 className="min-w-0 break-words text-lg font-bold text-white">{selected.label}</h4>
+          {selected.description && <p className="mt-2 text-sm leading-6 text-slate-300">{selected.description}</p>}
           {Array.isArray(selected.points) && selected.points.length > 0 && (
-            <ul aria-label="Ý chính" className="mt-3 list-disc space-y-1 pl-5 text-sm leading-6 text-slate-700">
+            <ul aria-label="Ý chính" className="mt-3 list-disc space-y-1 pl-5 text-sm leading-6 text-slate-200">
               {selected.points.map((point, index) => <li key={index}>{point}</li>)}
             </ul>
           )}
-          {selected.example && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-950"><strong>Ví dụ:</strong> {selected.example}</p>}
+          {selected.example && <p className="mt-3 rounded-lg bg-amber-300/15 p-3 text-sm leading-6 text-amber-100"><strong>Ví dụ:</strong> {selected.example}</p>}
           {onExpandNode && (selected.expanded_at
-            ? <p className="mt-4 text-xs font-medium text-slate-500">Ý này đã được đào sâu bằng AI: các ý con nằm trong nhánh của nó.</p>
-            : <button type="button" onClick={deepen} disabled={deepening} className="mt-4 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+            ? <p className="mt-4 text-xs font-medium text-slate-400">Ý này đã được đào sâu bằng AI: các ý con nằm trong nhánh của nó.</p>
+            : <button type="button" onClick={deepen} disabled={deepening} className="mt-4 rounded-lg border border-amber-300/60 px-3 py-1.5 text-sm font-semibold text-amber-200 hover:bg-white/10 disabled:opacity-50">
               {deepening ? "AI đang đào sâu…" : "Đào sâu ý này bằng AI"}
             </button>)}
-          {notice && <p role={notice.tone === "error" ? "alert" : "status"} className={`mt-2 text-sm ${notice.tone === "error" ? "text-red-700" : "text-green-700"}`}>{notice.text}</p>}
-          <p className="mt-5 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-400">
+          {notice && <p role={notice.tone === "error" ? "alert" : "status"} className={`mt-2 text-sm ${notice.tone === "error" ? "text-red-300" : "text-emerald-300"}`}>{notice.text}</p>}
+          <p className="mt-5 border-t border-[#1a3260] pt-3 text-xs leading-5 text-slate-400">
             Bấm một ý để xem chi tiết. Kéo một ý để sắp xếp lại (các ý con đi theo), kéo nền để di chuyển, cuộn chuột để phóng to, bấm +/− để mở hoặc thu gọn nhánh.
           </p>
         </div>
