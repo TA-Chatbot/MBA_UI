@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { FaChevronRight, FaPaperPlane, FaStar, FaTrash } from "react-icons/fa";
+import { FaChevronRight, FaComments, FaPaperPlane, FaStar, FaTrash, FaUsers } from "react-icons/fa";
 import { API_ENDPOINTS } from "../config/api";
+import GroupRoom from "./GroupRoom";
 
 const MAX_MEMBERS = 4;
 
@@ -97,13 +98,14 @@ export const CreateGroupModal = ({ chatbots, onClose, onCreated }) => {
 };
 
 // One identity per member, carried by the avatar and the name; bubbles stay neutral like a messaging app.
+// hex / light: the same colours for the robots of the visual room (light reads on its dark background).
 const MEMBER_STYLES = [
-  { avatar: "bg-blue-600", name: "text-blue-700" },
-  { avatar: "bg-emerald-600", name: "text-emerald-700" },
-  { avatar: "bg-amber-500", name: "text-amber-700" },
-  { avatar: "bg-violet-600", name: "text-violet-700" },
+  { avatar: "bg-blue-600", name: "text-blue-700", hex: "#2563eb", light: "#60a5fa" },
+  { avatar: "bg-emerald-600", name: "text-emerald-700", hex: "#059669", light: "#34d399" },
+  { avatar: "bg-amber-500", name: "text-amber-700", hex: "#f59e0b", light: "#fbbf24" },
+  { avatar: "bg-violet-600", name: "text-violet-700", hex: "#7c3aed", light: "#a78bfa" },
 ];
-const LEAD_STYLE = { avatar: "bg-red-700", name: "text-red-700" };
+const LEAD_STYLE = { avatar: "bg-red-700", name: "text-red-700", hex: "#dc2626", light: "#f87171" };
 const LEAD_NAME = "Trưởng nhóm";
 
 const shortName = (name = "") => name.replace(/\s*\([^)]*\)/g, "").trim() || name;
@@ -170,7 +172,7 @@ const TypingDots = () => (
   </span>
 );
 
-// The bots' work before they answer: the lead's assignment, course lookups and their private notes to each other.
+// The bots' work before they answer: the lead's assignment and their private notes to each other.
 const Backstage = ({ members, items, open, done, seconds, onToggle }) => {
   const noteCount = items.filter((x) => x.kind === "note").length;
   const finished = noteCount ? `Nhóm đã trao đổi · ${noteCount} tin` : "Nhóm đã chuẩn bị";
@@ -232,6 +234,8 @@ const GroupChat = ({ group, onDeleted }) => {
   const [error, setError] = useState("");
   const [openSources, setOpenSources] = useState(() => new Set());
   const [panels, setPanels] = useState({}); // backstage panel index -> open, once the student toggles it
+  // The visual room needs the width of a desktop; phones stay in chat.
+  const [view, setView] = useState(() => (window.innerWidth >= 1024 ? "room" : "chat"));
   const endRef = useRef(null);
   const inputRef = useRef(null);
   const runStart = useRef(null);
@@ -268,7 +272,10 @@ const GroupChat = ({ group, onDeleted }) => {
     });
 
   const handleEvent = (ev) => {
-    if (ev.type === "message") {
+    if (ev.type === "board") {
+      const { title, points, next } = ev;
+      setMessages((prev) => [...prev, { role: "board", text: title, points, next }]);
+    } else if (ev.type === "message") {
       setMessages((prev) => [...prev, ev.message]);
     } else if (ev.type === "step") {
       setMessages((prev) => upsertStep(prev, ev));
@@ -295,8 +302,8 @@ const GroupChat = ({ group, onDeleted }) => {
     }
   };
 
-  const send = async () => {
-    const text = input.trim();
+  const send = async (preset) => {
+    const text = (typeof preset === "string" ? preset : input).trim();
     if (!text || busy) return;
     setInput("");
     setBusy(true);
@@ -424,7 +431,15 @@ const GroupChat = ({ group, onDeleted }) => {
                     {openSources.has(i) && (
                       <ul className="mt-1 space-y-0.5 text-xs text-gray-500">
                         {m.sources.map((src) => (
-                          <li key={src} className="truncate" title={src}>{src}</li>
+                          <li key={src} className="truncate" title={src}>
+                            {/^https?:\/\//.test(src) ? (
+                              <a href={src} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                                {src.split("/")[2].replace(/^www\./, "")}
+                              </a>
+                            ) : (
+                              src
+                            )}
+                          </li>
                         ))}
                       </ul>
                     )}
@@ -475,7 +490,39 @@ const GroupChat = ({ group, onDeleted }) => {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 pb-4" aria-live="polite">
+        <div className="hidden lg:flex items-center justify-end gap-1 px-4 pt-2 pb-1" role="group" aria-label="Cách xem nhóm">
+          {[["room", "Trực quan", FaUsers], ["chat", "Chat", FaComments]].map(([key, label, Icon]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setView(key)}
+              aria-pressed={view === key}
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-sm ${
+                view === key ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-100"
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" aria-hidden="true" /> {label}
+            </button>
+          ))}
+        </div>
+
+        {view === "room" && (
+          <div className="hidden lg:flex flex-1 min-h-0">
+            <GroupRoom
+              members={members}
+              messages={messages}
+              busy={busy}
+              styleOf={(source) => memberStyle(members, source)}
+              labelOf={initials}
+              shortName={shortName}
+              leadName={LEAD_NAME}
+              onAsk={send}
+              onOpenChat={() => setView("chat")}
+            />
+          </div>
+        )}
+
+        <div className={`flex-1 overflow-y-auto px-4 pb-4 ${view === "room" ? "lg:hidden" : ""}`} aria-live="polite">
           <div className="max-w-3xl mx-auto">
             {messages.length === 0 && !error && (
               <p className="text-center text-gray-500 text-sm mt-12">
@@ -484,6 +531,24 @@ const GroupChat = ({ group, onDeleted }) => {
               </p>
             )}
             {messages.map((m, i) => {
+              if (m.role === "board") {
+                if (i !== messages.map((x) => x.role).lastIndexOf("board") || !m.next?.length) return null;
+                return (
+                  <div key={i} className="flex flex-wrap gap-2 mt-3 ml-10" aria-label="Câu hỏi gợi ý tiếp theo">
+                    {m.next.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => send(q)}
+                        className="rounded-full border border-gray-200 px-3 py-1 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                );
+              }
               if (m.role === "note") {
                 return <p key={i} className="text-center text-xs text-gray-400 mt-4">{m.text}</p>;
               }
@@ -552,7 +617,7 @@ const GroupChat = ({ group, onDeleted }) => {
         </div>
       </div>
 
-      <aside className="hidden lg:flex w-64 flex-col border-l border-gray-200 px-3 py-5" aria-label="Thành viên nhóm">
+      <aside className={`hidden ${view === "room" ? "" : "lg:flex"} w-64 flex-col border-l border-gray-200 px-3 py-5`} aria-label="Thành viên nhóm">
         <div className="flex flex-col items-center text-center mb-5">
           <GroupAvatar members={members} />
           <h3 className="mt-2 font-semibold text-gray-800">{group.name}</h3>
