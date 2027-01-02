@@ -1,7 +1,7 @@
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within, waitFor, act } from '@testing-library/react';
-import MindmapTreeView, { layout } from '../components/MindmapTreeView';
+import MindmapTreeView, { buildTree, layout } from '../components/MindmapTreeView';
 
 const output = {
   title: 'Marketing căn bản', central_topic: 'Marketing',
@@ -30,16 +30,16 @@ const nodeLabels = () => within(screen.getByRole('group', { name: 'Sơ đồ tư
 describe('MindmapTreeView', () => {
   it('ban đầu vẽ nút gốc và các nhánh chính, mỗi nút con có một đường nối tới nút cha', () => {
     render(<MindmapTreeView output={output} />);
-    expect(nodeLabels()).toEqual(['Marketing', 'Mục tiêu học tập', 'Khái niệm cần nhớ', 'Nút lạc']);
+    expect(nodeLabels()).toEqual(['Marketing', 'Mục tiêu học tập', 'Khái niệm cần nhớ', 'Chưa phân nhánh']);
     expect(screen.getByTestId('mindmap-canvas').querySelectorAll('svg path')).toHaveLength(3);
     expect(screen.getByRole('button', { name: 'Mở nhánh Khái niệm cần nhớ' })).toHaveTextContent('+1');
     expect(screen.queryByRole('button', { name: /nhánh Mục tiêu học tập/ })).toBeNull();   // a leaf has nothing to open
   });
 
-  it('mở rồi thu gọn một nhánh; gốc ở giữa, nhánh tỏa ra xung quanh và ý con nằm xa gốc hơn nhánh cha', () => {
+  it('mở rồi thu gọn một nhánh; gốc ở giữa, nhánh nằm hai bên và ý con nằm xa gốc hơn nhánh cha', () => {
     render(<MindmapTreeView output={output} />);
     expect(at('Marketing')).toEqual({ x: 0, y: 0 });
-    const branches = ['Mục tiêu học tập', 'Khái niệm cần nhớ', 'Nút lạc'];
+    const branches = ['Mục tiêu học tập', 'Khái niệm cần nhớ', 'Chưa phân nhánh'];
     branches.forEach((label) => expect(distance(label)).toBeGreaterThan(200));
     expect(new Set(branches.map((label) => Math.sign(at(label).x))).size).toBeGreaterThan(1);   // spread around, not one side
     fireEvent.click(screen.getByRole('button', { name: 'Mở nhánh Khái niệm cần nhớ' }));
@@ -170,29 +170,76 @@ describe('MindmapTreeView', () => {
   });
 });
 
+describe('MindmapTreeView trên điện thoại', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const phone = () => vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(358);
+
+  it('hiện cây dọc thay cho khung kéo thả, chi tiết mở ngay dưới ý vừa bấm', () => {
+    phone();
+    render(<MindmapTreeView output={output} />);
+    expect(screen.queryByTestId('mindmap-canvas')).toBeNull();
+    fireEvent.click(node('Khái niệm cần nhớ'));
+    const item = node('Khái niệm cần nhớ').closest('li');
+    expect(within(item).getByText('Nhánh khái niệm')).toBeInTheDocument();
+    expect(screen.getByText('Chủ đề trung tâm')).toBeInTheDocument();   // what was open above stays open
+    fireEvent.click(node('Khái niệm cần nhớ'));
+    expect(screen.queryByText('Nhánh khái niệm')).toBeNull();
+  });
+
+  it('mở và thu gọn nhánh, ý con nằm trong nhánh cha', () => {
+    phone();
+    render(<MindmapTreeView output={output} />);
+    expect(screen.queryByRole('button', { name: '4P' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Mở nhánh Khái niệm cần nhớ' }));
+    expect(within(node('Khái niệm cần nhớ').closest('li')).getByRole('button', { name: '4P' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Thu gọn nhánh Khái niệm cần nhớ' }));
+    expect(screen.queryByRole('button', { name: '4P' })).toBeNull();
+  });
+});
+
+describe('buildTree', () => {
+  const ids = (list = []) => list.map((item) => item.id);
+
+  it('ý có cha không tồn tại hoặc trỏ vòng vào nhau nằm ở "Chưa phân nhánh", không mất và không lẫn vào nhánh chính', () => {
+    const { childrenByParent } = buildTree([
+      { id: 'r', parent_id: null }, { id: 'a', parent_id: 'r' }, { id: 'lost', parent_id: 'missing' }, { id: 'kid', parent_id: 'lost' },
+      { id: 'b', parent_id: 'c' }, { id: 'c', parent_id: 'b' },
+    ]);
+    expect(ids(childrenByParent.r)).toEqual(['a', '__unassigned']);
+    expect(ids(childrenByParent.__unassigned)).toEqual(['lost', 'b']);
+    expect(ids(childrenByParent.lost)).toEqual(['kid']);
+    expect(ids(childrenByParent.b)).toEqual(['c']);
+    expect(ids(childrenByParent.c)).toEqual([]);
+  });
+
+  it('dữ liệu đúng thì không có nhánh "Chưa phân nhánh"', () => {
+    const { childrenByParent } = buildTree([{ id: 'r', parent_id: null }, { id: 'a', parent_id: 'r' }]);
+    expect(ids(childrenByParent.r)).toEqual(['a']);
+  });
+});
+
 describe('layout', () => {
   const nodes = [
     { id: 'r', label: 'Gốc' },
     ...Array.from({ length: 8 }, (_, index) => ({ id: `b${index}`, parent_id: 'r', label: `Nhánh ${index}` })),
-    ...Array.from({ length: 6 }, (_, index) => ({ id: `c${index}`, parent_id: 'b0', label: `Con ${index}` })),
+    ...Array.from({ length: 6 }, (_, index) => ({ id: `c${index}`, parent_id: 'b0', label: `Con ${index} ${'rất dài '.repeat(index * 3)}` })),
   ];
-  const byParent = nodes.reduce((map, node) => (node.parent_id ? { ...map, [node.parent_id]: [...(map[node.parent_id] || []), node] } : map), {});
+  const { childrenByParent } = buildTree(nodes);
+  const closed = layout(nodes[0], childrenByParent, new Set()).placed;
+  const open = layout(nodes[0], childrenByParent, new Set(['b0'])).placed;
+  const find = (placed, id) => placed.find((row) => row.node.id === id);
 
-  it('đặt gốc ở giữa, các nhánh trên cùng một vòng, không hai ý nào chồng lên nhau', () => {
-    const { placed } = layout(nodes[0], byParent, new Set(['b0']));
-    expect(placed[0]).toMatchObject({ x: 0, y: 0 });
-    const ring = placed.filter((row) => row.depth === 1);
-    expect(ring).toHaveLength(8);
-    expect(new Set(ring.map((row) => Math.round(Math.hypot(row.x / 1.4, row.y)))).size).toBe(1);
-    for (const a of placed) for (const b of placed) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(60);
+  it('gốc ở giữa, nửa số nhánh mỗi bên, không hai ý nào chồng lên nhau', () => {
+    expect(open[0]).toMatchObject({ x: 0, y: 0 });
+    expect(open.filter((row) => row.depth === 1 && row.x < 0)).toHaveLength(4);
+    expect(open.filter((row) => row.depth === 1 && row.x > 0)).toHaveLength(4);
+    for (const a of open) for (const b of open) if (a !== b) {
+      expect(Math.abs(a.x - b.x) >= (a.width + b.width) / 2 || Math.abs(a.y - b.y) >= (a.height + b.height) / 2).toBe(true);
+    }
   });
 
-  it('các ý con tỏa trong khoảng góc của nhánh cha', () => {
-    const { placed } = layout(nodes[0], byParent, new Set(['b0']));
-    const parent = placed.find((row) => row.node.id === 'b0');
-    const kids = placed.filter((row) => row.depth === 2);
-    expect(kids).toHaveLength(6);
-    const wedge = (2 * Math.PI * 6) / 13;          // b0 weighs 6 leaves, its 7 siblings 1 each
-    kids.forEach((kid) => expect(Math.abs(kid.angle - parent.angle)).toBeLessThanOrEqual(wedge / 2 + 1e-9));
+  it('mở một nhánh không đổi cột hay bên của ý nào, và bên kia đứng yên', () => {
+    closed.forEach((row) => expect(find(open, row.node.id).x).toBe(row.x));
+    closed.filter((row) => row.x > 0).forEach((row) => expect(find(open, row.node.id).y).toBe(row.y));
   });
 });

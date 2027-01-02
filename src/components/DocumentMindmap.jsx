@@ -90,8 +90,8 @@ export default function DocumentMindmap({ documentId, workspaceId, name, onClose
 
   const output = artifact?.payload;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Bản đồ tư duy của tài liệu" onClick={onClose}>
-      <div className="my-6 w-full max-w-4xl rounded-lg bg-white p-5 shadow-xl" onClick={(event) => event.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-2 sm:p-4" role="dialog" aria-modal="true" aria-label="Bản đồ tư duy của tài liệu" onClick={onClose}>
+      <div className="my-2 w-full max-w-6xl rounded-lg bg-white p-3 shadow-xl sm:my-6 sm:p-5" onClick={(event) => event.stopPropagation()}>
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-lg font-bold text-slate-900">Bản đồ tư duy</h2>
